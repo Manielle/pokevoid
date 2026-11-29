@@ -440,3 +440,156 @@ input:-internal-autofill-selected {
 #touchControls[data-ui-mode="^SETTINGS"] #apadSmitom {
   display: none !important;
 } 
+/* ===== my-version: wide phones in landscape (20:9 and wider) =====
+   The game is 16:9, so wide phones have a black margin on each side.
+   Put the touch controls inside those margins instead of on top of the game. */
+@media (orientation: landscape) and (min-aspect-ratio: 21/10) and (pointer: coarse) {
+  :root {
+    --gutter: calc((100vw - 177.78vh) / 2);
+    --controls-size: min(20vh, calc(var(--gutter) - 2vh));
+    --text-shadow-size: 1vh;
+  }
+
+  #apad {
+    right: calc((var(--gutter) - var(--controls-size)) / 2);
+    bottom: 0.75rem;
+  }
+
+  /* A above B instead of B shifted left over the game */
+  #apad > :nth-child(2) {
+    right: 0;
+    margin-top: 2vh;
+  }
+
+  /* C / Menu (and F R V) go above the A button */
+  #apad .apadRectBtnContainer {
+    position: fixed;
+    right: calc((var(--gutter) - var(--controls-size)) / 2);
+    left: auto;
+    bottom: calc(0.75rem + var(--controls-size) * 2 + 5vh);
+    margin: 0;
+    width: var(--controls-size);
+    height: auto;
+    justify-content: center;
+    gap: 1.5vh 4%;
+  }
+
+  #apad .apadRectBtnContainer > .apadRectBtn {
+    bottom: 0;
+    padding-right: 0;
+    width: 92%;
+    height: calc(var(--controls-size) * 0.34);
+  }
+
+  #apad .apadRectBtnContainer > .apadSqBtn:not(:first-child) {
+    margin-left: 0;
+  }
+
+  #apad .apadRectBtnContainer + .apadSqBtnContainer {
+    position: fixed;
+    top: 0.5rem;
+    right: calc((var(--gutter) - var(--controls-size)) / 2);
+    left: auto;
+    margin: 0;
+    width: var(--controls-size);
+    height: auto;
+    gap: 1.5vh 0;
+  }
+
+  #apad .apadBtnContainer .apadLabel {
+    margin-left: 0;
+    line-height: 1.1;
+  }
+
+  #dpad {
+    left: 0.4rem;
+    bottom: 0.75rem;
+  }
+
+  #dpad svg {
+    width: min(40vh, calc(var(--gutter) + 5vh));
+    height: min(40vh, calc(var(--gutter) + 5vh));
+  }
+}
+
+/* ===== my-version: fullscreen button ===== */
+#fsBtn {
+  display: none;
+  position: fixed;
+  z-index: 4;
+  width: 2.2rem;
+  height: 2.2rem;
+  border-radius: 8px;
+  background: rgba(0, 0, 0, 0.55);
+  align-items: center;
+  justify-content: center;
+}
+#fsBtn.visible { display: flex; }
+#fsBtn svg { width: 70%; height: 70%; fill: #f0e6f5; }
+#fsBtn:active { transform: scale(0.92); }
+
+@media (orientation: landscape) {
+  #fsBtn { top: 0.4rem; left: 0.4rem; opacity: 0.75; }
+}
+
+/* ===== my-version: portrait layout =====
+   Game on top, then big battle buttons, then the shortcut row, then D-pad / A / B. */
+#quickPanel { display: none; }
+
+@media (orientation: portrait) {
+  :root { --game-h: calc(100vw * 9 / 16); }
+
+  #fsBtn { top: calc(var(--game-h) + 25vh); right: 0.75rem; }
+
+  #quickPanel.visible {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 1.2vh;
+    position: fixed;
+    z-index: 3;
+    top: calc(var(--game-h) + 1.5vh);
+    left: 0.75rem;
+    right: 0.75rem;
+    height: 22vh;
+  }
+
+  .quickBtn {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    border-radius: 12px;
+    border: 2px solid rgba(255, 255, 255, 0.35);
+    box-shadow: inset 0 -0.6vh 0 rgba(0, 0, 0, 0.25);
+    color: #fff;
+    font-family: 'emerald';
+    text-shadow: 0.25vh 0.25vh 0 rgba(0, 0, 0, 0.65);
+    overflow: hidden;
+    pointer-events: auto;
+  }
+  .quickBtn:active { transform: scale(0.96); filter: brightness(1.2); }
+  .quickBtn.disabled { opacity: 0.3; }
+  .quickLabel { font-size: 4.4vh; line-height: 1; text-align: center; padding: 0 0.3rem; }
+  .quickSub { font-size: 2.8vh; line-height: 1.1; opacity: 0.9; }
+  .quickSub:empty { display: none; }
+
+  /* shortcut buttons (SAVE, EGGS, VOIDEX...) become one row under the battle buttons */
+  #apad .apadNewBtnContainer {
+    top: calc(var(--game-h) + 25vh);
+    bottom: initial;
+    left: 0.75rem;
+    right: 3.5rem;
+    max-width: none;
+    width: auto;
+    flex-direction: row;
+    flex-wrap: wrap;
+    justify-content: flex-start;
+    gap: 0.8vh;
+  }
+  #apad .apadNewBtnContainer .apadRectBtn {
+    width: calc(var(--controls-size) * 0.85);
+    height: calc(var(--controls-size) * 0.4);
+    bottom: 0;
+    padding: 0 !important;
+  }
+}

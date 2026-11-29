@@ -22,11 +22,12 @@ export function getWindowVariantSuffix(windowVariant: WindowVariant): string {
 
 const windowTypeControlColors = {
   [UiTheme.DEFAULT]: {
-    0: [ "#1a1a1f", "#6e2e4a", "#2c1f33" ],
-    1: [ "#1f1a24", "#4a6e2e", "#1f332c" ],
-    2: [ "#1a1f24", "#2e4a6e", "#1f2c33" ],
-    3: [ "#241a1f", "#6e4a2e", "#332c1f" ],
-    4: [ "#1a1a1f", "#4a4a4a", "#2a2a33" ]
+    // [button, label, label shadow] - labels must stay light so they are readable on phones
+    0: [ "#4b4455", "#f3dce6", "#1a1220" ],
+    1: [ "#48503f", "#e2f3d0", "#14201a" ],
+    2: [ "#404a55", "#d6e6f7", "#121a20" ],
+    3: [ "#554a40", "#f7e6d0", "#201a12" ],
+    4: [ "#4a4a50", "#ececec", "#16161c" ]
   },
   [UiTheme.LEGACY]: {
     0: [ "#706880", "#8888c8", "#484868" ],

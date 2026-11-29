@@ -7,6 +7,23 @@ import BattleScene from "../battle-scene";
 import { ModifierTier } from "../modifier/modifier-tier";
 import i18next from "#app/plugins/i18n";
 
+/**
+ * my-version: every text object owns a canvas plus a GPU texture, and the game keeps
+ * a few thousand of them alive. At full size (96px font) that exhausts the graphics
+ * memory of many phones (black text boxes, half-drawn text, missing sprites).
+ * Phones draw text at half resolution, which cuts that memory by 4.
+ * Override for testing with ?textres=1 (or 0.5) in the URL.
+ */
+export const TEXT_RESOLUTION: number = (() => {
+  try {
+    const param = Number(new URLSearchParams(window.location.search).get("textres"));
+    if (param >= 0.25 && param <= 1) {
+      return param;
+    }
+  } catch {}
+  return /android|iphone|ipad|ipod|mobile/i.test(navigator.userAgent || "") ? 0.5 : 1;
+})();
+
 export enum TextStyle {
   MESSAGE,
   WINDOW,
@@ -234,6 +251,10 @@ export function getTextStyleOptions(style: TextStyle, uiTheme: UiTheme, extraSty
       shadowXpos *= sizeRatio;
     }
     styleOptions = Object.assign(styleOptions, extraStyleOptions);
+  }
+
+  if (TEXT_RESOLUTION !== 1 && (styleOptions as Phaser.Types.GameObjects.Text.TextStyle).resolution === undefined) {
+    (styleOptions as Phaser.Types.GameObjects.Text.TextStyle).resolution = TEXT_RESOLUTION;
   }
 
   return { scale, styleOptions, shadowColor, shadowXpos, shadowYpos };

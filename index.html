@@ -4,7 +4,8 @@
 <head>
 	<title>PokéVoid</title>
 	<meta name="description" content="Pokevoid where ANY pokemon can be LEGENDARY! Catch trainer pokemon! Play Nuzlocke! Draft teams in Rogue mode! Collect Infinite fusions! And MUCH MORE!" />
-	<meta name="theme-color" content="#da3838" />
+	<meta name="theme-color" content="#1a0a20" />
+	<meta name="mobile-web-app-capable" content="yes" />
 	<meta property="og:title" content="PokéVoid" />
 	<meta property="og:type" content="website" />
 	<meta property="og:description" content="Pokevoid where ANY pokemon can be LEGENDARY! Catch trainer pokemon! Play Nuzlocke! Draft teams in Rogue mode! Collect Infinite fusions! And MUCH MORE!" />
@@ -40,19 +41,9 @@
       });
     }
 
-    window.addEventListener('beforeinstallprompt', e => {
-      e.preventDefault();
-    });
   </script>
   <script src="https://cdn.jsdelivr.net/npm/pako@2.0.4/dist/pako.min.js"></script>
 </head>
-<script async src="https://www.googletagmanager.com/gtag/js?id=G-J0BMV20T1K"></script>
-<script>
-  window.dataLayer = window.dataLayer || [];
-  function gtag(){dataLayer.push(arguments);}
-  gtag('js', new Date());
-  gtag('config', 'G-J0BMV20T1K');
-</script>
 <body>
 	<div id="app"></div>
 	<div id="touchControls">
@@ -131,7 +122,17 @@
 			</div>
 		</div>
 	</div>
+	<div id="fsBtn" class="unselectable" aria-label="Fullscreen">
+		<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 9V3h6v2H5v4H3zm12-6h6v6h-2V5h-4V3zM3 15h2v4h4v2H3v-6zm16 0h2v6h-6v-2h4v-4z"/></svg>
+	</div>
+	<div id="quickPanel" class="unselectable">
+		<div class="quickBtn"><span class="quickLabel"></span><span class="quickSub"></span></div>
+		<div class="quickBtn"><span class="quickLabel"></span><span class="quickSub"></span></div>
+		<div class="quickBtn"><span class="quickLabel"></span><span class="quickSub"></span></div>
+		<div class="quickBtn"><span class="quickLabel"></span><span class="quickSub"></span></div>
+	</div>
 	<script type="module" src="./src/main.ts"></script>
+	<script type="module" src="./src/mobile-extras.ts"></script>
 	<script src="./src/touch-controls.ts" type="module"></script>
 </body>
 

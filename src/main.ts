@@ -11,18 +11,18 @@ import { LoadingScene } from "./loading-scene";
 import { clearCachesAndUnregisterServiceWorkers } from "./system/client-cache-utils";
 import { INTERNAL_BACKUP_VERSION } from "./system/game-data";
 window.onerror = function (message, source, lineno, colno, error) {
-  console.error('Global error:', error);
+  console.error("Global error:", error);
   const errorString = `Uncaught error: ${message}\nSource: ${source}\nLine: ${lineno}\nColumn: ${colno}\nStack: ${error?.stack}`;
   console.error(errorString);
 };
 
 window.addEventListener("unhandledrejection", (event) => {
-  console.error('Unhandled promise rejection:', event.reason);
+  console.error("Unhandled promise rejection:", event.reason);
   const errorString = `Unhandled promise rejection: ${event.reason}\nStack: ${event.reason?.stack}`;
   console.error(errorString);
 });
 
-document.addEventListener('visibilitychange', (): void => {
+document.addEventListener("visibilitychange", (): void => {
   if (document.hidden) {
     if (game?.loop) {
       game.loop.sleep();
@@ -41,13 +41,13 @@ document.addEventListener('visibilitychange', (): void => {
   }
 });
 
-window.addEventListener('beforeunload', (event: BeforeUnloadEvent): void => {
+window.addEventListener("beforeunload", (event: BeforeUnloadEvent): void => {
   const battleScene = game?.scene?.scenes?.find(
-    (scene: Phaser.Scene): boolean => scene.scene.key === 'battle'
+    (scene: Phaser.Scene): boolean => scene.scene.key === "battle"
   ) as any;
   if (battleScene?.currentBattle) {
     event.preventDefault();
-    event.returnValue = '';
+    event.returnValue = "";
   }
 });
 
@@ -161,10 +161,11 @@ async function maybeClearCacheOnVersionChange(): Promise<boolean> {
 const startGame = () => {
   try {
     game = new Phaser.Game(config);
+    (window as any).__game = game;
     game.sound.pauseOnBlur = false;
   } catch (error) {
-    console.error('Error starting the game:', error);
-    alert('Failed to start the game. Please check the console for details and report this issue.');
+    console.error("Error starting the game:", error);
+    alert("Failed to start the game. Please check the console for details and report this issue.");
   }
 };
 
@@ -181,7 +182,7 @@ const boot = async (): Promise<void> => {
   try {
     startGame();
     if (import.meta.env.MODE === "production" || import.meta.env.VITE_LOAD_ASSET_MANIFEST === "1") {
-      const res = await fetch("/manifest.json");
+      const res = await fetch(`${import.meta.env.BASE_URL}manifest.json`);
       if (!res.ok) {
         return;
       }
@@ -192,7 +193,9 @@ const boot = async (): Promise<void> => {
         loadingScene.load.manifest = jsonResponse.manifest;
       }
     }
-  } catch (e) { console.error('[BOOT ERROR]', e); }
+  } catch (e) {
+    console.error("[BOOT ERROR]", e);
+  }
 };
 
 void boot();
@@ -206,7 +209,8 @@ document.addEventListener("visibilitychange", () => {
 });
 
 if (typeof (window as any).Capacitor !== "undefined") {
-  import("@capgo/capacitor-updater").then(({ CapacitorUpdater }) => {
+  const capUpdater = ["@capgo", "capacitor-updater"].join("/");
+  import(/* @vite-ignore */ capUpdater).then(({ CapacitorUpdater }) => {
     CapacitorUpdater.notifyAppReady();
   }).catch(() => {});
 }
