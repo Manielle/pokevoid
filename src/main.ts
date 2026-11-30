@@ -1,4 +1,5 @@
 import Phaser from "phaser";
+import * as pako from "pako";
 import { GAME_HEIGHT, GAME_WIDTH } from "./canvas-coords";
 import BattleScene from "./battle-scene";
 import InvertPostFX from "./pipelines/invert";
@@ -10,6 +11,10 @@ import TransitionImagePackPlugin from "phaser3-rex-plugins/templates/transitioni
 import { LoadingScene } from "./loading-scene";
 import { clearCachesAndUnregisterServiceWorkers } from "./system/client-cache-utils";
 import { INTERNAL_BACKUP_VERSION } from "./system/game-data";
+// pako is bundled (previously loaded from a CDN, which broke sprites when offline or blocked).
+// Other modules read it from window.pako.
+(window as any).pako = pako;
+
 window.onerror = function (message, source, lineno, colno, error) {
   console.error("Global error:", error);
   const errorString = `Uncaught error: ${message}\nSource: ${source}\nLine: ${lineno}\nColumn: ${colno}\nStack: ${error?.stack}`;

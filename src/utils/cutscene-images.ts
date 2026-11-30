@@ -4,7 +4,7 @@ export function getCutsceneImageUrl(scene: any, imageKey: string): string {
   const ext = webpSupported ? "webp" : "png";
   const m = /^debug_slide_(\d+)$/.exec(imageKey);
   if (m) {
-    url = `images/smitty_logos/${m[1]}.${ext}`;
+    url = `images/smitty_logos/${m[1]}.webp`; // every smitty logo exists as .webp
   } else {
     url = `images/cutscenes/${imageKey}.${ext}`;
   }

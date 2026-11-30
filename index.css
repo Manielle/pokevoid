@@ -593,3 +593,41 @@ input:-internal-autofill-selected {
     padding: 0 !important;
   }
 }
+
+/* ===== my-version: portrait tap-to-continue zone =====
+   During dialogue and cutscenes the space between the game and the controls is empty.
+   Make all of it act like the A button (it is bound like any other [data-key] control,
+   so holding it fast-forwards text). The real buttons sit on top of it. */
+#tapZone { display: none; }
+
+@media (orientation: portrait) {
+  #touchControls[data-ui-mode="MESSAGE"] #tapZone,
+  #touchControls[data-ui-mode="SLIDESHOW_CUTSCENE"] #tapZone {
+    display: flex;
+    align-items: flex-start;
+    justify-content: center;
+    position: fixed;
+    z-index: 2;
+    top: var(--game-h);
+    left: 0;
+    right: 0;
+    bottom: 0;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  #tapZone .tapHint {
+    margin-top: 12vh;
+    font-family: 'emerald';
+    font-size: 3.2vh;
+    color: rgba(255, 255, 255, 0.35);
+    animation: tapHintPulse 1.6s ease-in-out infinite;
+    pointer-events: none;
+  }
+
+  #tapZone.active .tapHint { color: rgba(255, 255, 255, 0.7); }
+}
+
+@keyframes tapHintPulse {
+  0%, 100% { opacity: 0.5; }
+  50% { opacity: 1; }
+}

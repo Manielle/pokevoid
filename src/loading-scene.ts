@@ -81,7 +81,10 @@ export class LoadingScene extends SceneBase {
     this.loadSe("logoSmittyNugget", "voice", "intro_smitty_nugget.mp3");
     this.loadImage("loading_bg", "arenas");
     this.loadImage("logo", "");
-    const logoExt = (this.game as any)?.device?.features?.webp ? "webp" : "png";
+    // Every logo ships as .webp, but only some also have a .png. Phaser's WebP
+    // detection is async and is often still false here, which used to request a
+    // missing .png roughly 4 times in 10. All supported browsers decode WebP.
+    const logoExt = "webp";
     const logoId = Math.random() < 0.1 ? 304 : Math.floor(Math.random() * 307);
     this.loadImage("smittyLogo", "smitty_logos", `${logoId}.${logoExt}`);
     this.loadImage("smittyTextLogo", "", `smittynugget_textlogo.${logoExt}`);

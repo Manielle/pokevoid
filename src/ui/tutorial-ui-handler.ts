@@ -638,7 +638,7 @@ export default class TutorialUiHandler extends ModalUiHandler {
                 return;
             }
 
-            const logoExt = (this.scene.game as any)?.device?.features?.webp ? "webp" : "png";
+            const logoExt = "webp"; // every smitty logo exists as .webp; only some have .png
             this.scene.load.image(textureKey, `images/smitty_logos/${logoId}.${logoExt}`);
 
             this.scene.load.once(Phaser.Loader.Events.COMPLETE, () => {

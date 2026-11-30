@@ -42,11 +42,12 @@
     }
 
   </script>
-  <script src="https://cdn.jsdelivr.net/npm/pako@2.0.4/dist/pako.min.js"></script>
 </head>
 <body>
 	<div id="app"></div>
 	<div id="touchControls">
+		<!-- my-version: portrait only; the empty space under the game acts as the A button during dialogue and cutscenes -->
+		<div id="tapZone" class="unselectable" data-key="ACTION"><span class="tapHint">tap to continue</span></div>
 		<div id="dpad" class="unselectable">
 			<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 72 72">
 				<path id="dpadUp" data-key="UP" d="M48,5.8C48,2.5,45.4,0,42,0H29.9C26.6,0,24,2.4,24,5.8V24h24V5.8z" />
