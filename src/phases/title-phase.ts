@@ -106,6 +106,11 @@ export class TitlePhase extends Phase {
     start(): void {
         super.start();
 
+        // my-version: every run starts from here; Quick Play or a loaded save sets these again.
+        this.scene.quickPlayRun = false;
+        this.scene.quickPlayWeakenFights = 0;
+        this.scene.quickPlayLastEventWave = 0;
+
         if (DEBUG_TEST_SLIDESHOW_CUTSCENE && !TitlePhase.debugCutsceneMenuDisabled) {
             this.scene.clearAllPhaseQueues();
             this.scene.ui.clearText();

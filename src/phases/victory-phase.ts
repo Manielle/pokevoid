@@ -236,9 +236,18 @@ export class VictoryPhase extends PokemonPhase {
       if (this.scene.gameMode.isEndless || !this.scene.gameMode.isWaveFinal(this.scene.currentBattle.waveIndex)) {
         this.scene.pushPhase(new EggLapsePhase(this.scene));
 
-        this.scene.pushPhase(new SelectModifierPhase(this.scene, 0, undefined, false, undefined, PathNodeTypeFilter.NONE));
-        ShowRewards(this.scene, 20, false, false);
-        if ((this.scene.currentBattle.waveIndex % 10 === 0 && !this.scene.gameMode.isChaosMode) || trainerIsRival || this.scene.recoveryBossMode === RecoveryBossMode.FACING_BOSS) {
+        const rewardShop = new SelectModifierPhase(this.scene, 0, undefined, false, undefined, PathNodeTypeFilter.NONE);
+        // my-version: Quick Play gets exactly one shop per fight, without rerolls.
+        rewardShop.suppressReroll = this.scene.quickPlayRun;
+        this.scene.pushPhase(rewardShop);
+        if (!this.scene.quickPlayRun) {
+          ShowRewards(this.scene, 20, false, false); // occasional bonus shop
+        }
+        if (this.scene.quickPlayRun) {
+          if (this.scene.recoveryBossMode === RecoveryBossMode.FACING_BOSS) {
+            this.scene.recoveryBossMode = RecoveryBossMode.RECOVERY_OBTAINED;
+          }
+        } else if ((this.scene.currentBattle.waveIndex % 10 === 0 && !this.scene.gameMode.isChaosMode) || trainerIsRival || this.scene.recoveryBossMode === RecoveryBossMode.FACING_BOSS) {
           if(this.scene.recoveryBossMode === RecoveryBossMode.FACING_BOSS) {
             this.scene.recoveryBossMode = RecoveryBossMode.RECOVERY_OBTAINED;
           }

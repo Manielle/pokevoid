@@ -3,7 +3,10 @@
  *
  * A 100-wave Chaos Rogue run (same rules, saves and rewards as Chaos Rogue FTL)
  * that skips the character / champion / skill-tree setup and starts with three
- * draft picks instead:
+ * draft picks instead. During the run (scene.quickPlayRun) there is no path map:
+ * waves follow each other, with one shop (no rerolls) after each fight, and some
+ * waves are events (see quick-play-events.ts and BattlePathPhase.autoAdvanceQuickPlay).
+ * Draft details:
  *  - the draft pool is any species, including evolved forms and legendaries,
  *    so high base-stat-total Pokemon can show up (the normal draft only offers
  *    unevolved, non-legendary species);
@@ -27,13 +30,14 @@ export const QUICK_PLAY_DRAFT_PICKS = 3;
 const QUICK_PLAY_OPTIONS_PER_PICK = 4;
 
 /**
- * A draft card that also shows the Pokemon's base stat total. (Overridden per instance
+ * A draft card that also shows the Pokemon's base stat total, on the card and in its details. (Overridden per instance
  * rather than subclassed: subclassing at module load hits an import cycle.)
  */
 function makeDraftCard(pokemon: PlayerPokemon): AddPokemonModifierType {
   const card = new AddPokemonModifierType(pokemon, true);
   const baseDescription = card.getDescription.bind(card);
   card.getDescription = (scene: BattleScene) => `BST ${pokemon.species.baseTotal} - ${baseDescription(scene)}`;
+  (card as any).showBaseStatTotal = true; // read by the draft card renderer (loot-reward-select-ui-handler)
   return card;
 }
 
@@ -164,6 +168,9 @@ export function startQuickPlay(scene: BattleScene, onCancel: () => void, endTitl
       if (placeholderIndex >= 0) {
         party.splice(placeholderIndex, 1)[0]?.destroy();
       }
+      scene.quickPlayRun = true;
+      scene.quickPlayWeakenFights = 0;
+      scene.quickPlayLastEventWave = 0;
       setupBattleFlow(scene, false);
     };
 

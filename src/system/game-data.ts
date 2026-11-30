@@ -286,6 +286,9 @@ export interface SessionSaveData {
     ivScannerEnabledForRun?: boolean;
     mapEnabledForRun?: boolean;
     skillTreeEnabledForRun?: boolean;
+    quickPlayRun?: boolean;
+    quickPlayWeakenFights?: integer;
+    quickPlayLastEventWave?: integer;
     pendingSkillTreeAutoOpen?: boolean;
     skillTreeAutoOpenConsumed?: boolean;
     wave35UnlockedThisRun?: boolean;
@@ -2696,6 +2699,9 @@ export class GameData {
             ivScannerEnabledForRun: scene.ivScannerEnabledForRun,
             mapEnabledForRun: scene.mapEnabledForRun,
             skillTreeEnabledForRun: scene.skillTreeEnabledForRun,
+            quickPlayRun: scene.quickPlayRun,
+            quickPlayWeakenFights: scene.quickPlayWeakenFights,
+            quickPlayLastEventWave: scene.quickPlayLastEventWave,
             pendingSkillTreeAutoOpen: this.pendingSkillTreeAutoOpen ?? false,
             skillTreeAutoOpenConsumed: this.skillTreeAutoOpenConsumed ?? false,
             wave35UnlockedThisRun: scene.wave35UnlockedThisRun,
@@ -2919,6 +2925,10 @@ export class GameData {
                     scene.skillTreeEnabledForRun = _sessionData.skillTreeEnabledForRun !== undefined
                         ? _sessionData.skillTreeEnabledForRun
                         : true;
+
+                    scene.quickPlayRun = !!_sessionData.quickPlayRun;
+                    scene.quickPlayWeakenFights = _sessionData.quickPlayWeakenFights ?? 0;
+                    scene.quickPlayLastEventWave = _sessionData.quickPlayLastEventWave ?? 0;
 
                     scene.wave35UnlockedThisRun = _sessionData.wave35UnlockedThisRun !== undefined
                         ? _sessionData.wave35UnlockedThisRun

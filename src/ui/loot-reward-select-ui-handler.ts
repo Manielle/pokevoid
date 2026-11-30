@@ -1700,6 +1700,10 @@ export default class LootRewardSelectUiHandler extends ModifierSelectUiHandler {
           const ability = shinyAbilityId != null
             ? allAbilities[shinyAbilityId]
             : pokemon.getAbility();
+          // my-version: Quick Play draft cards also show the base stat total
+          if ((type as any).showBaseStatTotal) {
+            return `BST ${pokemon.species.baseTotal} · ${ability?.name || ""}`;
+          }
           return ability?.name || "";
         }
       } catch { return ""; }

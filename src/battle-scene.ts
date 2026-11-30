@@ -411,6 +411,12 @@ export default class BattleScene extends SceneBase {
   public mapEnabledForRun: boolean = true;
   public duelmonsEnabledForRun: boolean = true;
   public skillTreeEnabledForRun: boolean = true;
+  /** my-version: Quick Play run (no path map, one shop per fight, events). Saved with the session. */
+  public quickPlayRun: boolean = false;
+  /** my-version: number of upcoming Quick Play fights whose enemies are weakened by an event. */
+  public quickPlayWeakenFights: integer = 0;
+  /** my-version: wave of the last Quick Play event, to space events out. */
+  public quickPlayLastEventWave: integer = 0;
 
   public uiEditModeActive: boolean = false;
   refreshUiEditModeActive(): void {

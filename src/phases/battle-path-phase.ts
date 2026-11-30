@@ -21,6 +21,18 @@ import Overrides from "#app/overrides.js";
 import { PokeballType } from "#enums/pokeball";
 import { getChaosEncounterPhase } from "./encounter-phase-cache";
 import { CollectedTypeShopPhase } from "./collected-type-shop-phase";
+import { QuickPlayEventPhase, QUICK_PLAY_EVENT_CHANCE, QUICK_PLAY_EVENT_MIN_GAP, QUICK_PLAY_WEAKEN_LEVEL_FACTOR } from "#app/system/quick-play-events";
+
+/**
+ * my-version: battle nodes that Quick Play always fights (never replaced by an event).
+ * Built on demand: PathNodeType is not initialized yet when this module loads (import cycle).
+ */
+const isQuickPlaySpecialBattle = (nodeType: PathNodeType): boolean => [
+  PathNodeType.RIVAL_BATTLE, PathNodeType.MAJOR_BOSS_BATTLE, PathNodeType.RECOVERY_BOSS,
+  PathNodeType.EVIL_BOSS_BATTLE, PathNodeType.ELITE_FOUR, PathNodeType.CHAMPION, PathNodeType.SMITTY_BATTLE,
+  PathNodeType.EVIL_GRUNT_BATTLE, PathNodeType.EVIL_ADMIN_BATTLE, PathNodeType.CHALLENGE_BOSS,
+  PathNodeType.CHALLENGE_RIVAL, PathNodeType.CHALLENGE_EVIL_BOSS, PathNodeType.CHALLENGE_CHAMPION
+].includes(nodeType);
 
 function extractNodePattern(nodeId: string): string | null {
   const match = nodeId.match(/^(\d+_\d+)/);
@@ -136,6 +148,11 @@ export class BattlePathPhase extends BattlePhase {
     ensureSkillTreeTokenTracker(this.scene);
 
     this.scene.pathNodeContext = PathNodeContext.BATTLE_NODE;
+
+    // my-version: Quick Play has no path map; pick the wave's content automatically.
+    if (this.scene.quickPlayRun && this.autoAdvanceQuickPlay()) {
+      return;
+    }
 
     this.scene.ui.setMode(Mode.BATTLE_PATH, {
       onNodeSelected: (node: PathNode) => this.handleNodeSelection(node)
@@ -379,16 +396,16 @@ export class BattlePathPhase extends BattlePhase {
     return true;
   }
 
-  private handleNodeSelection(node: PathNode): void {
+  private handleNodeSelection(node: PathNode): boolean {
 
     if (!this.validateNodeSelection(node)) {
 
-      return;
+      return false;
     }
 
     if (!selectPath(this.scene, node.id)) {
 
-      return;
+      return false;
     }
     if (node.dynamicMode && (node.dynamicMode.typeExtraDamage !== undefined || node.dynamicMode.pokemonNerf !== undefined)) {
       this.assignDynamicModeTargets(node.dynamicMode);
@@ -404,9 +421,72 @@ export class BattlePathPhase extends BattlePhase {
     }
 
     this.routeToPhase(node);
+    this.applyQuickPlayEnemyWeakening();
 
     this.scene.ui.setMode(Mode.MESSAGE);
     this.end();
+    return true;
+  }
+
+  /**
+   * my-version: Quick Play. Picks the current wave's content instead of showing the map:
+   * a special battle (boss, rival...) when the wave has one, otherwise a normal wild or
+   * trainer fight, or sometimes an event. Returns false to fall back to the map.
+   */
+  private autoAdvanceQuickPlay(): boolean {
+    const nodes = this.getAvailableNodesForCurrentWave();
+    if (!nodes.length) {
+      return false;
+    }
+    // Prefer nodes without extra challenge rules: the player can't steer around them here.
+    const preferPlain = (list: PathNode[]) => {
+      const plain = list.filter(n => !n.dynamicMode);
+      return plain.length ? plain : list;
+    };
+    const special = preferPlain(nodes.filter(n => isQuickPlaySpecialBattle(n.nodeType)));
+    if (special.length) {
+      return this.handleNodeSelection(special[0]);
+    }
+
+    const normal = preferPlain(nodes.filter(n => n.nodeType === PathNodeType.WILD_POKEMON || n.nodeType === PathNodeType.TRAINER_BATTLE));
+    const wave = nodes[0].wave;
+    const eventDue = wave >= 3
+      && wave - this.scene.quickPlayLastEventWave >= QUICK_PLAY_EVENT_MIN_GAP
+      && !this.scene.gameMode.isWaveFinal(wave)
+      && Utils.randSeedInt(100) < QUICK_PLAY_EVENT_CHANCE;
+
+    if (normal.length && !eventDue) {
+      return this.handleNodeSelection(Utils.randSeedItem(normal));
+    }
+    // An event; also used for waves that only offer reward nodes.
+    return this.startQuickPlayEvent(Utils.randSeedItem(normal.length ? normal : nodes));
+  }
+
+  /** my-version: uses up the wave like an item node, running a Quick Play event instead. */
+  private startQuickPlayEvent(node: PathNode): boolean {
+    if (!this.validateNodeSelection(node) || !selectPath(this.scene, node.id)) {
+      return false;
+    }
+    this.scene.dynamicMode = undefined;
+    this.scene.quickPlayLastEventWave = node.wave;
+    this.setPathNodeContext(PathNodeContext.ITEM_REWARD_NODE, PathNodeType.MYSTERY_NODE);
+    this.scene.saveBiomeChange(node.wave - 1);
+    this.updateCurrentBattleWave();
+    this.scene.unshiftPhase(new QuickPlayEventPhase(this.scene, this.createReturnToBattlePathCallback()));
+    this.scene.ui.setMode(Mode.MESSAGE);
+    this.end();
+    return true;
+  }
+
+  /** my-version: an event can weaken the enemies of the next few Quick Play fights (lower levels). */
+  private applyQuickPlayEnemyWeakening(): void {
+    const battle = this.scene.currentBattle;
+    if (!this.scene.quickPlayRun || this.scene.quickPlayWeakenFights <= 0 || !battle?.enemyLevels?.length
+      || this.scene.pathNodeContext !== PathNodeContext.BATTLE_NODE) {
+      return;
+    }
+    battle.enemyLevels = battle.enemyLevels.map(level => Math.max(1, Math.round(level * QUICK_PLAY_WEAKEN_LEVEL_FACTOR)));
+    this.scene.quickPlayWeakenFights--;
   }
 
   private routeToPhase(node: PathNode): void {
