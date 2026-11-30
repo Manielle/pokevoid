@@ -4,6 +4,7 @@
  *  - keeps the screen awake while the game is open
  *  - portrait mode: big tappable buttons for the battle menu (Fight/Ball/Pokemon/Run)
  *    and for the four moves, placed under the game where thumbs can reach.
+ *  - portrait mode: the same big buttons for short menus (title screen, option lists, Yes/No).
  *
  * Deliberately standalone (reads the game through window.__game) so it cannot
  * create import cycles with the game code.
@@ -118,6 +119,38 @@ function fightEntries(scene: any): QuickEntry[] {
   return entries;
 }
 
+/** Menus mirrored as big buttons (only when every option fits without scrolling). */
+const MENU_MODES = new Set([ "TITLE", "OPTION_SELECT", "CONFIRM" ]);
+const MAX_MENU_BUTTONS = 8;
+const MENU_COLOR = "#5b3a78";
+const MENU_CANCEL_COLOR = "#4a4458";
+
+function cleanLabel(label: string): string {
+  return String(label ?? "")
+    .replace(/\[\/?[a-z]+(=[^\]]*)?\]/gi, "") // BBCode tags such as [color=#fff] or [/shadow]
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+function menuEntries(scene: any): QuickEntry[] | null {
+  const handler = scene.ui?.getHandler?.();
+  const options: any[] | undefined = handler?.config?.options;
+  if (!options?.length || options.length > MAX_MENU_BUTTONS) {
+    return null;
+  }
+  const maxOptions = handler.config.maxOptions;
+  if (maxOptions && options.length > maxOptions) {
+    return null; // scrolling menu: leave it to the in-game list
+  }
+  const cancelText = cleanLabel(i18next.t("menu:cancel")).toLowerCase();
+  const entries = options.map((option, i) => {
+    const label = cleanLabel(option.label);
+    const isCancel = label.toLowerCase() === cancelText && i === options.length - 1;
+    return { label: label || "-", color: isCancel ? MENU_CANCEL_COLOR : MENU_COLOR };
+  });
+  return entries.some(e => e.label !== "-") ? entries : null;
+}
+
 function initQuickPanel(): void {
   const panel = document.getElementById("quickPanel");
   const touchControls = document.getElementById("touchControls");
@@ -125,11 +158,25 @@ function initQuickPanel(): void {
     return;
   }
 
-  const buttons = Array.from(panel.querySelectorAll<HTMLElement>(".quickBtn"));
   let lastKey = "";
+  const buttons = Array.from(panel.querySelectorAll<HTMLElement>(".quickBtn"));
+
+  const isPortrait = (): boolean => window.matchMedia("(orientation: portrait)").matches;
+
+  const ensureButtons = (count: number): void => {
+    while (buttons.length < count) {
+      const btn = document.createElement("div");
+      btn.className = "quickBtn";
+      btn.innerHTML = "<span class=\"quickLabel\"></span><span class=\"quickSub\"></span>";
+      const index = buttons.length;
+      btn.addEventListener("click", () => onPress(btn, index));
+      panel.appendChild(btn);
+      buttons.push(btn);
+    }
+  };
 
   const render = (): void => {
-    const mode = touchControls.dataset.uiMode;
+    const mode = touchControls.dataset.uiMode ?? "";
     const scene = getScene();
     let entries: QuickEntry[] | null = null;
     try {
@@ -137,6 +184,8 @@ function initQuickPanel(): void {
         entries = commandEntries();
       } else if (scene && mode === "FIGHT") {
         entries = fightEntries(scene);
+      } else if (scene && MENU_MODES.has(mode) && isPortrait() && !scene.getCurrentPhase?.()?.slideshowController) {
+        entries = menuEntries(scene);
       }
     } catch {
       entries = null;
@@ -148,50 +197,69 @@ function initQuickPanel(): void {
       return;
     }
 
-    const key = mode + JSON.stringify(entries);
+    const isMenu = MENU_MODES.has(mode);
+    let cursor = -1;
+    if (isMenu) {
+      try {
+        cursor = scene.ui.getHandler().getCursor();
+      } catch {}
+    }
+
+    const key = mode + cursor + JSON.stringify(entries);
     if (key !== lastKey) {
       lastKey = key;
+      ensureButtons(entries.length);
+      panel.classList.toggle("menu", isMenu);
+      panel.classList.toggle("many", entries.length > 4);
       buttons.forEach((btn, i) => {
         const entry = entries![i];
+        btn.style.display = entry ? "" : "none";
+        if (!entry) {
+          return;
+        }
         btn.querySelector(".quickLabel")!.textContent = entry.label;
         btn.querySelector(".quickSub")!.textContent = entry.sub ?? "";
         btn.style.backgroundColor = entry.color ?? "#5a5366";
         btn.classList.toggle("disabled", !!entry.disabled);
+        btn.classList.toggle("selected", i === cursor);
       });
     }
     panel.classList.add("visible");
   };
 
-  buttons.forEach((btn, index) => {
-    btn.addEventListener("click", () => {
-      if (btn.classList.contains("disabled")) {
-        return;
+  function onPress(btn: HTMLElement, index: number): void {
+    if (btn.classList.contains("disabled")) {
+      return;
+    }
+    const scene = getScene();
+    const mode = touchControls!.dataset.uiMode ?? "";
+    if (!scene || (mode !== "COMMAND" && mode !== "FIGHT" && !MENU_MODES.has(mode))) {
+      return;
+    }
+    try {
+      const handler = scene.ui.getHandler();
+      if (handler.getCursor() !== index) {
+        handler.setCursor(index);
       }
-      const scene = getScene();
-      const mode = touchControls.dataset.uiMode;
-      if (!scene || (mode !== "COMMAND" && mode !== "FIGHT")) {
-        return;
-      }
-      try {
-        const handler = scene.ui.getHandler();
-        if (handler.getCursor() !== index) {
-          handler.setCursor(index);
-        }
-        handler.processInput(Button.ACTION);
-      } catch (e) {
-        console.warn("[quickPanel]", e);
-      }
-      window.setTimeout(render, 60);
-    });
-  });
+      handler.processInput(Button.ACTION);
+    } catch (e) {
+      console.warn("[quickPanel]", e);
+    }
+    window.setTimeout(render, 60);
+    window.setTimeout(render, 350);
+  }
+
+  buttons.forEach((btn, index) => btn.addEventListener("click", () => onPress(btn, index)));
 
   new MutationObserver(render).observe(touchControls, { attributes: true, attributeFilter: [ "data-ui-mode" ] });
-  // PP and the active Pokemon change without a mode change (double battles, PP use).
+  window.addEventListener("orientationchange", () => window.setTimeout(render, 200));
+  // PP, the active Pokemon, menu contents and the menu cursor change without a mode change.
   window.setInterval(() => {
-    if (panel.classList.contains("visible") || touchControls.dataset.uiMode === "COMMAND" || touchControls.dataset.uiMode === "FIGHT") {
+    const mode = touchControls.dataset.uiMode ?? "";
+    if (panel.classList.contains("visible") || mode === "COMMAND" || mode === "FIGHT" || MENU_MODES.has(mode)) {
       render();
     }
-  }, 500);
+  }, 300);
 }
 
 function init(): void {

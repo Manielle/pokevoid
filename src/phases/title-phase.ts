@@ -66,6 +66,7 @@ import { POKEMON_ALT_BUILDS, PokemonAltBuildId } from "#app/data/pokemon-alt-bui
 import { PokemonAltBuildModifier } from "#app/modifier/modifier.js";
 import { PokemonAltBuildModifierType } from "#app/modifier/modifier-type.js";
 import { SlideshowCutscenePhase } from "./slideshow-cutscene-phase";
+import { ensureCutsceneImagesLoaded } from "#app/utils/cutscene-images.js";
 import { DEBUG_TEST_RUN_END_SUMMARY, DEBUG_TEST_SLIDESHOW_CUTSCENE, DEBUG_FORCE_SMITOM_TUTORIAL } from "#app/overrides.js";
 import { addCorruptedRivalOverlay, playCutsceneFaintAnim } from "#app/utils/story-cutscene-overlays.js";
 import { runPowerUnlockOverlays } from "#app/utils/story-cutscene-power-overlays.js";
@@ -311,8 +312,21 @@ export class TitlePhase extends Phase {
         if (!this.shouldShowTitleCutscene()) return;
         TitlePhase.deferredCutsceneConsumed = true;
         this.scene.time.delayedCall(500, () => {
-            TitlePhase.titleStoryCutsceneTriggered = true;
-            this.triggerTitleCutscene();
+            // Download the slides first, while the title menu is still usable, and only then
+            // decide. If the player opened a menu meanwhile (e.g. tapped New Run while the
+            // slides were loading on a slow connection), starting the cutscene would play it
+            // over a live but hidden menu, and pressing A to advance it would pick options
+            // blindly. In that case try again the next time the title screen is composed.
+            const slides = this.getTitleCutsceneDefinition().slides;
+            const imageKeys = slides.flatMap(s => [ s.imageKey, ...(s.imageSequenceKeys ?? []) ]);
+            ensureCutsceneImagesLoaded(this.scene, imageKeys).catch(() => {}).then(() => {
+                if (this.scene.ui.getMode() !== Mode.TITLE) {
+                    TitlePhase.deferredCutsceneConsumed = false;
+                    return;
+                }
+                TitlePhase.titleStoryCutsceneTriggered = true;
+                this.triggerTitleCutscene();
+            });
         });
     }
 
@@ -2232,6 +2246,14 @@ export class TitlePhase extends Phase {
         if (voidOvertaken) return this.scene.gameData.gameStats.cutsceneTitleCShown === false;
         if (nightmareUnlocked) return this.scene.gameData.gameStats.cutsceneTitleBShown === false;
         return this.scene.gameData.gameStats.cutsceneTitleAShown === false;
+    }
+
+    /** The same choice of intro as {@linkcode triggerTitleCutscene}, without side effects. */
+    private getTitleCutsceneDefinition() {
+        if (this.scene.gameData.gameStats.cutsceneAllSmittysCompleteVictoryShown === true) return STORY_CUTSCENES.title_intro_d;
+        if (this.scene.gameData.unlocks[Unlockables.THE_VOID_OVERTAKEN] === true) return STORY_CUTSCENES.title_intro_c;
+        if (this.scene.gameData.unlocks[Unlockables.NIGHTMARE_MODE] === true) return STORY_CUTSCENES.title_intro_b;
+        return STORY_CUTSCENES.title_intro_a;
     }
 
     private triggerTitleCutscene(): void {

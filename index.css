@@ -569,6 +569,11 @@ input:-internal-autofill-selected {
   }
   .quickBtn:active { transform: scale(0.96); filter: brightness(1.2); }
   .quickBtn.disabled { opacity: 0.3; }
+  /* menus (title screen, option lists, Yes/No) */
+  #quickPanel.visible.many { grid-auto-rows: 1fr; gap: 0.9vh; }
+  #quickPanel.many .quickLabel { font-size: 3.2vh; }
+  #quickPanel.menu .quickBtn { border-color: rgba(214, 170, 255, 0.35); }
+  #quickPanel.menu .quickBtn.selected { border-color: #f0d8ff; box-shadow: inset 0 -0.6vh 0 rgba(0, 0, 0, 0.25), 0 0 1.2vh rgba(230, 190, 255, 0.55); }
   .quickLabel { font-size: 4.4vh; line-height: 1; text-align: center; padding: 0 0.3rem; }
   .quickSub { font-size: 2.8vh; line-height: 1.1; opacity: 0.9; }
   .quickSub:empty { display: none; }
