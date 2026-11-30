@@ -315,7 +315,9 @@ export class FaintPhase extends PokemonPhase {
         const hasReservePartyMember = !!this.scene.getEnemyParty().filter(p => p.isActive() && !p.isOnField()).length;
         if (hasReservePartyMember) {
 
-          ShowRewards(this.scene, undefined, false);
+          if (!this.scene.quickPlayRun) { // my-version: Quick Play has one shop per fight, after it
+            ShowRewards(this.scene, undefined, false);
+          }
           this.scene.pushPhase(new SwitchSummonPhase(this.scene, this.fieldIndex, -1, false, false, false));
         }
       }
