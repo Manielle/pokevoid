@@ -738,7 +738,11 @@ export class TitlePhase extends Phase {
                     startQuickPlay(this.scene, () => {
                         this.scene.ui.clearText();
                         this.showOptions();
-                    }, () => this.end());
+                    // Phase.end(), not TitlePhase.end(): the latter treats a Chaos run with a champion
+                    // as a continued run and queues its own BattlePathPhase. Quick Play queues one
+                    // itself, and two meant a skipped wave 1 and a doubled first encounter (a stuck
+                    // ghost Pokemon and HP bar on screen). Same as beginFirstTimeFtlAutoStartFlow.
+                    }, () => super.end());
                     return true;
                 }
             },

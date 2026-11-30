@@ -13,7 +13,7 @@
  *  - every drafted Pokemon is guaranteed a damaging move of its own type (STAB).
  */
 import BattleScene from "#app/battle-scene";
-import { BattleType } from "#app/battle";
+import { BattleType, resetBattlePathGlobalState } from "#app/battle";
 import { GameModes, getGameMode } from "#app/game-mode";
 import { allSpecies, getPokemonSpecies } from "#app/data/pokemon-species";
 import { allMoves, MoveCategory } from "#app/data/move";
@@ -144,6 +144,13 @@ export function startQuickPlay(scene: BattleScene, onCancel: () => void, endTitl
     }
 
     scene.gameMode = getGameMode(GameModes.CHAOS_ROGUE_FTL);
+
+    // Start from a clean path state, as the title screen does for a new Chaos run (a returning
+    // player could otherwise resume mid-way through an old run's path). Must run before the
+    // skill tree is initialized: resetBattlePathData() also clears it.
+    scene.battlePathWave = 1;
+    scene.gameData.resetBattlePathData();
+    resetBattlePathGlobalState();
 
     const championId = scene.gameData.gender === PlayerGender.FEMALE ? "diana" : "apollo";
     scene.gameData.selectedChampionId = championId;
