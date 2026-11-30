@@ -1,17 +1,6 @@
 import i18next from "i18next";
-import LanguageDetector from "i18next-browser-languagedetector";
 import processor, { KoreanPostpositionProcessor } from "i18next-korean-postposition-processor";
-import { deConfig } from "#app/locales/de/config.js";
 import { enConfig } from "#app/locales/en/config.js";
-import { esConfig } from "#app/locales/es/config.js";
-import { frConfig } from "#app/locales/fr/config.js";
-import { itConfig } from "#app/locales/it/config.js";
-import { koConfig } from "#app/locales/ko/config.js";
-import { jaConfig } from "#app/locales/ja/config.js";
-import { ptBrConfig } from "#app/locales/pt_BR/config.js";
-import { ruConfig } from "#app/locales/ru/config.js";
-import { zhCnConfig } from "#app/locales/zh_CN/config.js";
-import { zhTwConfig } from "#app/locales/zh_TW/config.js";
 
 interface LoadingFontFaceProperty {
   face: FontFace,
@@ -105,7 +94,6 @@ export async function initI18n(): Promise<void> {
     return;
   }
   isInitialized = true;
-  i18next.use(LanguageDetector);
   i18next.use(processor);
   i18next.use(new KoreanPostpositionProcessor());
   i18next.use({
@@ -134,12 +122,11 @@ export async function initI18n(): Promise<void> {
     fallbackLng: "en",
     saveMissing: false,
     missingKeyHandler: () => {},
-    supportedLngs: ["en", "es", "fr", "it", "de", "ru", "zh", "pt", "ko", "ja"],
+    // my-version: English only (other languages are not bundled; an older saved choice is ignored).
+    lng: "en",
+    supportedLngs: ["en"],
     defaultNS: "menu",
     ns: Object.keys(enConfig),
-    detection: {
-      lookupLocalStorage: "prLang"
-    },
     debug: false,
     interpolation: {
       escapeValue: false,
@@ -147,43 +134,12 @@ export async function initI18n(): Promise<void> {
     resources: {
       en: {
         ...enConfig
-      },
-      es: {
-        ...esConfig
-      },
-      fr: {
-        ...frConfig
-      },
-      it: {
-        ...itConfig
-      },
-      de: {
-        ...deConfig
-      },
-      ru: {
-        ...ruConfig
-      },
-      "pt-BR": {
-        ...ptBrConfig
-      },
-      "zh-CN": {
-        ...zhCnConfig
-      },
-      "zh-TW": {
-        ...zhTwConfig
-      },
-      ko: {
-        ...koConfig
-      },
-      ja: {
-        ...jaConfig
       }
-
     },
     postProcess: ["korean-postposition", "duelmon-article-strip"],
   });
 
-  await initFonts(localStorage.getItem("prLang") ?? undefined);
+  await initFonts("en");
 
   updateMobileButtonLabels();
   i18next.on('languageChanged', updateMobileButtonLabels);

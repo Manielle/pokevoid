@@ -472,7 +472,8 @@ export const Setting: Array<Setting> = [
     ],
     default: 0,
     type: SettingType.DISPLAY,
-    requireReload: true
+    requireReload: true,
+    isHidden: () => true // my-version: English only
   },
   {
     key: SettingKeys.Money_Format,
