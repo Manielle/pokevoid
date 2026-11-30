@@ -79,6 +79,18 @@ export const defaultConfig: UserConfig  = {
 				}
 				defaultHandler(warning);
 			},
+			output: {
+				// my-version: put each language's text in its own chunk. In the single ~26 MB bundle,
+				// the translations (~14 MB of top-level constants) made merely starting the module
+				// need ~0.95 MB of call stack, more than phone browsers allow ("RangeError: Maximum
+				// call stack size exceeded" = violet screen on Android). Translation files only import
+				// JSON, so splitting them can't reorder game code; the game itself stays one chunk
+				// because its circular imports break when split.
+				manualChunks(id: string) {
+					const m = /\/src\/locales\/([^/]+)\//.exec(id);
+					return m ? `locale-${m[1]}` : undefined;
+				},
+			},
 		},
 	},
 };
