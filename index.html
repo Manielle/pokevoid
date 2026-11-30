@@ -44,6 +44,47 @@
   </script>
 </head>
 <body>
+	<!-- my-version: shown instantly while the (large) game bundle downloads; removed once the game draws.
+	     If the game fails before it starts, the error is shown here instead of a blank screen. -->
+	<div id="bootLoader" role="status" aria-live="polite">
+		<div class="bootSpinner"></div>
+		<p class="bootTitle">Loading PokéVoid…</p>
+		<p class="bootHint">The first load can take a minute on mobile data.</p>
+		<p id="bootError" hidden></p>
+		<button id="bootReload" type="button" hidden onclick="location.reload()">Reload</button>
+	</div>
+	<script>
+		(function () {
+			var loader = document.getElementById("bootLoader");
+			var done = false;
+			function hide() {
+				if (done) { return; }
+				done = true;
+				loader.remove();
+				clearInterval(timer);
+			}
+			function showError(message) {
+				if (done) { return; }
+				var el = document.getElementById("bootError");
+				el.textContent = "Couldn't start the game: " + String(message || "unknown error").slice(0, 300);
+				el.hidden = false;
+				document.getElementById("bootReload").hidden = false;
+				loader.classList.add("failed");
+			}
+			// The game is running once it has drawn its canvas.
+			var timer = setInterval(function () { if (document.querySelector("#app canvas")) { hide(); } }, 250);
+			window.addEventListener("error", function (e) {
+				var t = e.target;
+				if (t && t !== window && t.tagName) {
+					// A resource failed. Only a script is fatal (images, the manifest, etc. are not).
+					if (t.tagName === "SCRIPT") { showError("failed to load " + (t.src || "a script")); }
+					return;
+				}
+				showError(e.message);
+			}, true);
+			window.addEventListener("unhandledrejection", function (e) { showError(e.reason && (e.reason.message || e.reason)); });
+		})();
+	</script>
 	<div id="app"></div>
 	<div id="touchControls">
 		<!-- my-version: portrait only; the empty space under the game acts as the A button during dialogue and cutscenes -->

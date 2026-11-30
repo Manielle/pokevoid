@@ -636,3 +636,47 @@ input:-internal-autofill-selected {
   0%, 100% { opacity: 0.5; }
   50% { opacity: 1; }
 }
+
+/* ===== my-version: boot loader (visible until the game canvas exists) ===== */
+#bootLoader {
+  position: fixed;
+  inset: 0;
+  z-index: 10;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.6rem;
+  padding: 0 1.5rem;
+  background: #470055;
+  color: #f0e6f5;
+  font-family: system-ui, sans-serif;
+  text-align: center;
+}
+#bootLoader p { margin: 0; }
+#bootLoader .bootTitle { font-size: 1.2rem; font-weight: 600; }
+#bootLoader .bootHint { font-size: 0.9rem; opacity: 0.7; }
+#bootLoader .bootSpinner {
+  width: 2.6rem;
+  height: 2.6rem;
+  border-radius: 50%;
+  border: 0.3rem solid rgba(240, 230, 245, 0.25);
+  border-top-color: #f0e6f5;
+  animation: bootSpin 0.9s linear infinite;
+}
+#bootLoader.failed .bootSpinner { display: none; }
+#bootError { max-width: 30rem; font-size: 0.9rem; color: #ffc9d6; word-break: break-word; }
+#bootReload {
+  margin-top: 0.4rem;
+  padding: 0.6rem 1.6rem;
+  border: 0;
+  border-radius: 0.5rem;
+  background: #f0e6f5;
+  color: #470055;
+  font-size: 1rem;
+  font-weight: 600;
+}
+@keyframes bootSpin { to { transform: rotate(360deg); } }
+@media (min-width: 721px) {
+  #bootLoader { background: #121212; }
+}
