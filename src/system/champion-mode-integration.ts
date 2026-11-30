@@ -115,7 +115,7 @@ export function setupBattleFlow(scene: BattleScene, loaded: boolean = false): vo
     scene.unshiftPhase(new EncounterPhase(scene, loaded));
   }
 }
-function handleSaveSlotSelection(scene: BattleScene, onSlotSelected: (slotId: number) => void): void {
+export function handleSaveSlotSelection(scene: BattleScene, onSlotSelected: (slotId: number) => void): void {
   scene.ui.setOverlayMode(Mode.SAVE_SLOT, SaveSlotUiMode.SAVE, (slotId: integer) => {
     if (slotId === -1) {
       onSlotSelected(-1);

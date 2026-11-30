@@ -67,6 +67,7 @@ import { PokemonAltBuildModifier } from "#app/modifier/modifier.js";
 import { PokemonAltBuildModifierType } from "#app/modifier/modifier-type.js";
 import { SlideshowCutscenePhase } from "./slideshow-cutscene-phase";
 import { ensureCutsceneImagesLoaded } from "#app/utils/cutscene-images.js";
+import { startQuickPlay } from "#app/system/quick-play";
 import { DEBUG_TEST_RUN_END_SUMMARY, DEBUG_TEST_SLIDESHOW_CUTSCENE, DEBUG_FORCE_SMITOM_TUTORIAL } from "#app/overrides.js";
 import { addCorruptedRivalOverlay, playCutsceneFaintAnim } from "#app/utils/story-cutscene-overlays.js";
 import { runPowerUnlockOverlays } from "#app/utils/story-cutscene-power-overlays.js";
@@ -726,6 +727,17 @@ export class TitlePhase extends Phase {
         }
 
         options.push({
+                // my-version: 100-wave run that starts with three free drafts (see system/quick-play.ts)
+                label: i18next.t("menu:quickPlay"),
+                handler: () => {
+                    startQuickPlay(this.scene, () => {
+                        this.scene.ui.clearText();
+                        this.showOptions();
+                    }, () => this.end());
+                    return true;
+                }
+            },
+            {
                 label: i18next.t("menu:newGame"),
                 handler: () => {
                     if (!this.scene.gameData.tutorialService.isTutorialCompleted(EnhancedTutorial.CHAOS_AND_GAUNTLET_MODES)) {
