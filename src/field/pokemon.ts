@@ -5,6 +5,7 @@ import { POKEMON_ALT_BUILDS, PokemonAltBuildId } from "#app/data/pokemon-alt-bui
 import { Variant, VariantSet, variantColorCache, variantData } from "#app/data/variant";
 import BattleInfo, { PlayerBattleInfo, EnemyBattleInfo } from "../ui/battle-info";
 import Move, {
+  MoveFlags,
   HighCritAttr,
   HitsTagAttr,
   applyMoveAttrs,
@@ -2530,6 +2531,10 @@ export default abstract class Pokemon extends Phaser.GameObjects.Container {
     const weight = new Utils.NumberHolder(this.species.weight);
 
     applyAbAttrs(WeightMultiplierAbAttr, this, null, false, weight);
+    const autotomized = this.getTag(BattlerTagType.AUTOTOMIZED) as any;
+    if (autotomized) {
+      weight.value = Math.max(0.1, weight.value - 100 * (autotomized.stacks || 1));
+    }
     return weight.value;
   }
   getTeraType(): Type {
@@ -2673,6 +2678,10 @@ export default abstract class Pokemon extends Phaser.GameObjects.Container {
 
       return multiplier.value;
     }).reduce((acc, cur) => acc * cur, 1) as TypeDamageMultiplier;
+
+    if (moveType === Type.FIRE && this.getTag(BattlerTagType.TAR_SHOT)) {
+      multiplier = (multiplier * 2) as TypeDamageMultiplier;
+    }
 
     const typeMultiplierAgainstFlying = new Utils.NumberHolder(getTypeDamageMultiplier(moveType, Type.FLYING));
     applyChallenges(this.scene.gameMode, ChallengeType.TYPE_EFFECTIVENESS, typeMultiplierAgainstFlying);
@@ -7062,6 +7071,9 @@ export class PokemonTurnData {
   public critApplied: boolean = false;
   public subBrokenThisTurn: boolean = false;
   public subHitThisMove: boolean = false;
+  /** my-version: set when a stat stage went up / down this turn (Burning Jealousy, Alluring Voice, Lash Out) */
+  public statStagesIncreased: boolean = false;
+  public statStagesDecreased: boolean = false;
 
   public fullParaThisTurn: boolean = false;
   public flinched: boolean;
@@ -7166,6 +7178,10 @@ export class PokemonMove {
 
   isUsable(pokemon: Pokemon, ignorePp?: boolean): boolean {
     if (this.moveId && pokemon.summonData?.disabledMove === this.moveId) {
+      return false;
+    }
+
+    if (pokemon.getTag(BattlerTagType.THROAT_CHOPPED) && this.getMove().hasFlag(MoveFlags.SOUND_BASED)) {
       return false;
     }
 

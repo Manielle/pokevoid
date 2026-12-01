@@ -102,6 +102,12 @@ export class StatChangePhase extends PokemonPhase {
         }
       }
 
+      if (relLevels.some(l => l > 0)) {
+        pokemon.turnData.statStagesIncreased = true;
+      } else if (relLevels.some(l => l < 0)) {
+        pokemon.turnData.statStagesDecreased = true;
+      }
+
       for (const stat of filteredStats) {
         pokemon.summonData.battleStats[stat] = Math.max(Math.min(pokemon.summonData.battleStats[stat] + levels.value, 6), -6);
         if (levels.value > 0 && pokemon.summonData.battleStats[stat] > 0) {

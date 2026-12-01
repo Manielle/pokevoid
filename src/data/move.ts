@@ -4156,6 +4156,104 @@ export class FlinchAttr extends AddBattlerTagAttr {
   }
 }
 
+/** my-version: burns / confuses only a target whose stats were raised this turn (Burning Jealousy, Alluring Voice). */
+export class StatusIfBoostedAttr extends StatusEffectAttr {
+  apply(user: Pokemon, target: Pokemon, move: Move, args: any[]): boolean {
+    return target.turnData.statStagesIncreased ? super.apply(user, target, move, args) : false;
+  }
+}
+
+export class ConfuseIfBoostedAttr extends AddBattlerTagAttr {
+  constructor() {
+    super(BattlerTagType.CONFUSED, false, false, 2, 5);
+  }
+
+  apply(user: Pokemon, target: Pokemon, move: Move, args: any[]): boolean | Promise<boolean> {
+    return target.turnData.statStagesIncreased ? super.apply(user, target, move, args) : false;
+  }
+}
+
+/** my-version: Secret Power - 30% extra effect that depends on the terrain (paralysis by default). */
+export class SecretPowerAttr extends MoveEffectAttr {
+  constructor() {
+    super(false, MoveEffectTrigger.HIT);
+  }
+
+  apply(user: Pokemon, target: Pokemon, move: Move, args: any[]): boolean {
+    if (move.hitsSubstitute(user, target) || target.turnData.subHitThisMove || target.isFainted()) {
+      return false;
+    }
+    const chance = this.getMoveChance(user, target, move, false, true);
+    if (chance >= 0 && chance < 100 && user.randSeedInt(100) >= chance) {
+      return false;
+    }
+    switch (user.scene.arena.getTerrainType()) {
+    case TerrainType.GRASSY:
+      return !target.status && target.trySetStatus(StatusEffect.SLEEP, true, user);
+    case TerrainType.MISTY:
+      user.scene.unshiftPhase(new StatChangePhase(user.scene, target.getBattlerIndex(), false, [ BattleStat.SPATK ], -1));
+      return true;
+    case TerrainType.PSYCHIC:
+      user.scene.unshiftPhase(new StatChangePhase(user.scene, target.getBattlerIndex(), false, [ BattleStat.SPD ], -1));
+      return true;
+    default:
+      return !target.status && target.trySetStatus(StatusEffect.PARALYSIS, true, user);
+    }
+  }
+}
+
+/** my-version: Spectral Thief - steals the target's stat boosts before dealing damage. */
+export class StealStatBoostsAttr extends MoveEffectAttr {
+  constructor() {
+    super(false, MoveEffectTrigger.PRE_APPLY);
+  }
+
+  apply(user: Pokemon, target: Pokemon, move: Move, args: any[]): boolean {
+    const targetStats = target.summonData?.battleStats;
+    const userStats = user.summonData?.battleStats;
+    if (!targetStats || !userStats) {
+      return false;
+    }
+    let stolen = false;
+    for (let s = 0; s < targetStats.length; s++) {
+      if (targetStats[s] > 0) {
+        userStats[s] = Math.min(6, userStats[s] + targetStats[s]);
+        targetStats[s] = 0;
+        stolen = true;
+      }
+    }
+    if (stolen) {
+      user.turnData.statStagesIncreased = true;
+      user.updateInfo();
+      target.updateInfo();
+      user.scene.queueMessage(`${getPokemonNameWithAffix(user)} stole the target's boosted stats!`);
+    }
+    return stolen;
+  }
+}
+
+/** my-version: a stat change with its own fixed chance, independent of the move's effect chance (Triple Arrows: 50% Defense drop). */
+export class FixedChanceStatChangeAttr extends StatChangeAttr {
+  private fixedChance: integer;
+
+  constructor(stats: BattleStat | BattleStat[], levels: integer, fixedChance: integer) {
+    super(stats, levels, false);
+    this.fixedChance = fixedChance;
+  }
+
+  getMoveChance(_user: Pokemon, _target: Pokemon, _move: Move, _selfEffect?: Boolean, _showAbility?: Boolean): integer {
+    return this.fixedChance;
+  }
+}
+
+/** my-version: a self stat change applied once, after the last hit of a multi-hit move (Scale Shot). */
+export class LastHitSelfStatChangeAttr extends StatChangeAttr {
+  constructor(stats: BattleStat | BattleStat[], levels: integer) {
+    super(stats, levels, true);
+    this.lastHitOnly = true;
+  }
+}
+
 export class ConfuseAttr extends AddBattlerTagAttr {
   constructor(selfTarget?: boolean) {
     super(BattlerTagType.CONFUSED, selfTarget, false, 2, 5);
@@ -6112,7 +6210,7 @@ export function initMoves() {
           .attr(StatChangeAttr, BattleStat.SPD, 2, true),
       new AttackMove(Moves.QUICK_ATTACK, Type.NORMAL, MoveCategory.PHYSICAL, 40, 100, 30, -1, 1, 1),
       new AttackMove(Moves.RAGE, Type.NORMAL, MoveCategory.PHYSICAL, 20, 100, 20, -1, 0, 1)
-          .partial(),
+          .attr(AddBattlerTagAttr, BattlerTagType.RAGE, true),
       new SelfStatusMove(Moves.TELEPORT, Type.PSYCHIC, -1, 20, -1, -6, 1)
           .attr(ForceSwitchOutAttr, true)
           .hidesUser(),
@@ -6665,7 +6763,7 @@ export function initMoves() {
           .unimplemented(),
       new AttackMove(Moves.SECRET_POWER, Type.NORMAL, MoveCategory.PHYSICAL, 70, 100, 20, 30, 0, 3)
           .makesContact(false)
-          .partial(),
+          .attr(SecretPowerAttr),
       new AttackMove(Moves.DIVE, Type.WATER, MoveCategory.PHYSICAL, 80, 100, 10, -1, 0, 3)
       .attr(ChargeAttr, ChargeAnim.DIVE_CHARGING, i18next.t("moveTriggers:hidUnderwater", {pokemonName: "{USER}"}), BattlerTagType.UNDERWATER, true)
       .attr(GulpMissileTagAttr)
@@ -7171,7 +7269,7 @@ export function initMoves() {
           .attr(MovePowerMultiplierAttr, (user, target, move) => target.status && (target.status.effect === StatusEffect.POISON || target.status.effect === StatusEffect.TOXIC) ? 2 : 1),
       new SelfStatusMove(Moves.AUTOTOMIZE, Type.STEEL, -1, 15, -1, 0, 5)
           .attr(StatChangeAttr, BattleStat.SPD, 2, true)
-          .partial(),
+          .attr(AddBattlerTagAttr, BattlerTagType.AUTOTOMIZED, true),
       new SelfStatusMove(Moves.RAGE_POWDER, Type.BUG, -1, 20, -1, 2, 5)
           .powderMove()
           .attr(AddBattlerTagAttr, BattlerTagType.CENTER_OF_ATTENTION, true),
@@ -7232,7 +7330,11 @@ export function initMoves() {
           .unimplemented(),
       new AttackMove(Moves.ROUND, Type.NORMAL, MoveCategory.SPECIAL, 60, 100, 15, -1, 0, 5)
           .soundBased()
-          .partial(),
+          .attr(MovePowerMultiplierAttr, (user, target, move) => {
+            const ally = user.getAlly?.();
+            const allyLast = ally?.isActive(true) ? ally.getLastXMoves(1)[0] : undefined;
+            return allyLast && allyLast.move === Moves.ROUND && allyLast.turn === user.scene.currentBattle.turn ? 2 : 1;
+          }),
       new AttackMove(Moves.ECHOED_VOICE, Type.NORMAL, MoveCategory.SPECIAL, 40, 100, 15, -1, 0, 5)
           .attr(ConsecutiveUseMultiBasePowerAttr, 5, false)
           .soundBased(),
@@ -7282,7 +7384,11 @@ export function initMoves() {
       new StatusMove(Moves.REFLECT_TYPE, Type.NORMAL, -1, 15, -1, 0, 5)
           .attr(CopyTypeAttr),
       new AttackMove(Moves.RETALIATE, Type.NORMAL, MoveCategory.PHYSICAL, 70, 100, 5, -1, 0, 5)
-          .partial(),
+          .attr(MovePowerMultiplierAttr, (user, target, move) => {
+            const battle = user.scene.currentBattle;
+            const lastFaintTurn = user.isPlayer() ? battle.lastAllyFaintTurnPlayer : battle.lastAllyFaintTurnEnemy;
+            return typeof lastFaintTurn === "number" && lastFaintTurn >= 0 && battle.turn - lastFaintTurn === 1 ? 2 : 1;
+          }),
       new AttackMove(Moves.FINAL_GAMBIT, Type.FIGHTING, MoveCategory.SPECIAL, -1, 100, 5, -1, 0, 5)
           .attr(UserHpDamageAttr)
           .attr(SacrificialAttrOnHit),
@@ -7757,7 +7863,7 @@ export function initMoves() {
           .target(MoveTarget.USER_AND_ALLIES)
           .condition((user, target, move) => !![ user, user.getAlly() ].filter(p => p?.isActive()).find(p => !![ Abilities.PLUS, Abilities.MINUS].find(a => p.hasAbility(a, false)))),
       new AttackMove(Moves.THROAT_CHOP, Type.DARK, MoveCategory.PHYSICAL, 80, 100, 15, 100, 0, 7)
-          .partial(),
+          .attr(AddBattlerTagAttr, BattlerTagType.THROAT_CHOPPED, false, false, 2),
       new AttackMove(Moves.POLLEN_PUFF, Type.BUG, MoveCategory.SPECIAL, 90, 100, 15, -1, 0, 7)
           .attr(StatusCategoryOnAllyAttr)
           .attr(HealOnAllyAttr, 0.5, true, false)
@@ -7819,13 +7925,11 @@ export function initMoves() {
 
       new AttackMove(Moves.SINISTER_ARROW_RAID, Type.GHOST, MoveCategory.PHYSICAL, 180, -1, 1, -1, 0, 7)
           .makesContact(false)
-          .partial()
           .ignoresVirtual(),
       new AttackMove(Moves.MALICIOUS_MOONSAULT, Type.DARK, MoveCategory.PHYSICAL, 180, -1, 1, -1, 0, 7)
-          .partial()
+          .attr(HitsTagAttr, BattlerTagType.MINIMIZED, true)
           .ignoresVirtual(),
       new AttackMove(Moves.OCEANIC_OPERETTA, Type.WATER, MoveCategory.SPECIAL, 195, -1, 1, -1, 0, 7)
-          .partial()
           .ignoresVirtual(),
       new AttackMove(Moves.GUARDIAN_OF_ALOLA, Type.FAIRY, MoveCategory.SPECIAL, -1, -1, 1, -1, 0, 7)
           .unimplemented()
@@ -7834,10 +7938,9 @@ export function initMoves() {
           .unimplemented()
           .ignoresVirtual(),
       new AttackMove(Moves.STOKED_SPARKSURFER, Type.ELECTRIC, MoveCategory.SPECIAL, 175, -1, 1, 100, 0, 7)
-          .partial()
+          .attr(StatusEffectAttr, StatusEffect.PARALYSIS)
           .ignoresVirtual(),
       new AttackMove(Moves.PULVERIZING_PANCAKE, Type.NORMAL, MoveCategory.PHYSICAL, 210, -1, 1, -1, 0, 7)
-          .partial()
           .ignoresVirtual(),
       new SelfStatusMove(Moves.EXTREME_EVOBOOST, Type.NORMAL, -1, 1, -1, 0, 7)
           .attr(StatChangeAttr, [ BattleStat.ATK, BattleStat.DEF, BattleStat.SPATK, BattleStat.SPDEF, BattleStat.SPD ], 2, true)
@@ -7867,6 +7970,7 @@ export function initMoves() {
       new AttackMove(Moves.PRISMATIC_LASER, Type.PSYCHIC, MoveCategory.SPECIAL, 160, 100, 10, -1, 0, 7)
           .attr(RechargeAttr),
       new AttackMove(Moves.SPECTRAL_THIEF, Type.GHOST, MoveCategory.PHYSICAL, 90, 100, 10, -1, 0, 7)
+          .attr(StealStatBoostsAttr)
           .partial(),
       new AttackMove(Moves.SUNSTEEL_STRIKE, Type.STEEL, MoveCategory.PHYSICAL, 100, 100, 5, -1, 0, 7)
           .ignoresAbilities()
@@ -7884,7 +7988,7 @@ export function initMoves() {
           .attr(FormChangeItemTypeAttr),
 
       new AttackMove(Moves.TEN_MILLION_VOLT_THUNDERBOLT, Type.ELECTRIC, MoveCategory.SPECIAL, 195, -1, 1, -1, 0, 7)
-          .partial()
+          .attr(HighCritAttr)
           .ignoresVirtual(),
 
       new AttackMove(Moves.MIND_BLOWN, Type.FIRE, MoveCategory.SPECIAL, 150, 100, 5, -1, 0, 7)
@@ -7910,7 +8014,6 @@ export function initMoves() {
           .ignoresAbilities()
           .ignoresVirtual(),
       new AttackMove(Moves.LETS_SNUGGLE_FOREVER, Type.FAIRY, MoveCategory.PHYSICAL, 190, -1, 1, -1, 0, 7)
-          .partial()
           .ignoresVirtual(),
       new AttackMove(Moves.SPLINTERED_STORMSHARDS, Type.ROCK, MoveCategory.PHYSICAL, 190, -1, 1, -1, 0, 7)
           .attr(ClearTerrainAttr)
@@ -7920,7 +8023,6 @@ export function initMoves() {
           .attr(StatChangeAttr, [ BattleStat.ATK, BattleStat.DEF, BattleStat.SPATK, BattleStat.SPDEF, BattleStat.SPD ], 1, true)
           .soundBased()
           .target(MoveTarget.ALL_NEAR_ENEMIES)
-          .partial()
           .ignoresVirtual(),
 
     new AttackMove(Moves.ZIPPY_ZAP, Type.ELECTRIC, MoveCategory.PHYSICAL, 50, 100, 15, 100, 2, 7)
@@ -7995,7 +8097,7 @@ export function initMoves() {
       .condition((user, target, move) => user.getTag(TrappedTag)?.sourceMove !== Moves.NO_RETREAT),
       new StatusMove(Moves.TAR_SHOT, Type.ROCK, 100, 15, -1, 0, 8)
           .attr(StatChangeAttr, BattleStat.SPD, -1)
-          .partial(),
+          .attr(AddBattlerTagAttr, BattlerTagType.TAR_SHOT, false),
       new StatusMove(Moves.MAGIC_POWDER, Type.PSYCHIC, 100, 20, -1, 0, 8)
           .attr(ChangeTypeAttr, Type.PSYCHIC)
           .powderMove(),
@@ -8155,7 +8257,8 @@ export function initMoves() {
       new AttackMove(Moves.SCALE_SHOT, Type.DRAGON, MoveCategory.PHYSICAL, 25, 90, 20, -1, 0, 8)
           .attr(MultiHitAttr)
           .makesContact(false)
-          .partial(),
+          .attr(LastHitSelfStatChangeAttr, BattleStat.SPD, 1)
+          .attr(LastHitSelfStatChangeAttr, BattleStat.DEF, -1),
       new AttackMove(Moves.METEOR_BEAM, Type.ROCK, MoveCategory.SPECIAL, 120, 90, 10, 100, 0, 8)
       .attr(ChargeAttr, ChargeAnim.METEOR_BEAM_CHARGING, i18next.t("moveTriggers:isOverflowingWithSpacePower", {pokemonName: "{USER}"}), null, true)
           .attr(StatChangeAttr, BattleStat.SPATK, 1, true)
@@ -8182,9 +8285,9 @@ export function initMoves() {
           .attr(StatChangeAttr, BattleStat.SPATK, -1),
       new AttackMove(Moves.BURNING_JEALOUSY, Type.FIRE, MoveCategory.SPECIAL, 70, 100, 5, 100, 0, 8)
           .target(MoveTarget.ALL_NEAR_ENEMIES)
-          .partial(),
+          .attr(StatusIfBoostedAttr, StatusEffect.BURN),
       new AttackMove(Moves.LASH_OUT, Type.DARK, MoveCategory.PHYSICAL, 75, 100, 5, -1, 0, 8)
-          .partial(),
+          .attr(MovePowerMultiplierAttr, (user, target, move) => user.turnData.statStagesDecreased ? 2 : 1),
       new AttackMove(Moves.POLTERGEIST, Type.GHOST, MoveCategory.PHYSICAL, 110, 90, 5, -1, 0, 8)
           .attr(AttackedByItemAttr)
           .makesContact(false),
@@ -8286,9 +8389,8 @@ export function initMoves() {
       new AttackMove(Moves.TRIPLE_ARROWS, Type.FIGHTING, MoveCategory.PHYSICAL, 90, 100, 10, 30, 0, 8)
       .makesContact(false)
           .attr(HighCritAttr)
-          .attr(StatChangeAttr, BattleStat.DEF, -1)
-          .attr(FlinchAttr)
-          .partial(),
+          .attr(FixedChanceStatChangeAttr, BattleStat.DEF, -1, 50)
+          .attr(FlinchAttr),
       new AttackMove(Moves.INFERNAL_PARADE, Type.GHOST, MoveCategory.SPECIAL, 60, 100, 15, 30, 0, 8)
           .attr(StatusEffectAttr, StatusEffect.BURN)
           .attr(MovePowerMultiplierAttr, (user, target, move) => target.status ? 2 : 1),
@@ -8501,9 +8603,8 @@ export function initMoves() {
           .target(MoveTarget.ALL_NEAR_ENEMIES)
           .triageMove(),
       new AttackMove(Moves.SYRUP_BOMB, Type.GRASS, MoveCategory.SPECIAL, 60, 85, 10, -1, 0, 9)
-          .attr(StatChangeAttr, BattleStat.SPD, -1)
-          .ballBombMove()
-          .partial(),
+          .attr(AddBattlerTagAttr, BattlerTagType.SYRUP_BOMB, false, false, 3)
+          .ballBombMove(),
       new AttackMove(Moves.IVY_CUDGEL, Type.GRASS, MoveCategory.PHYSICAL, 100, 100, 10, -1, 0, 9)
           .attr(IvyCudgelTypeAttr)
           .attr(HighCritAttr)
@@ -8535,7 +8636,7 @@ export function initMoves() {
           .partial(),
       new AttackMove(Moves.ALLURING_VOICE, Type.FAIRY, MoveCategory.SPECIAL, 80, 100, 10, -1, 0, 9)
           .soundBased()
-          .partial(),
+          .attr(ConfuseIfBoostedAttr),
       new AttackMove(Moves.TEMPER_FLARE, Type.FIRE, MoveCategory.PHYSICAL, 75, 100, 10, -1, 0, 9)
           .attr(MovePowerMultiplierAttr, (user, target, move) => user.getLastXMoves(2)[1]?.result === MoveResult.MISS || user.getLastXMoves(2)[1]?.result === MoveResult.FAIL ? 2 : 1),
       new AttackMove(Moves.SUPERCELL_SLAM, Type.ELECTRIC, MoveCategory.PHYSICAL, 100, 95, 15, -1, 0, 9)
@@ -8544,7 +8645,7 @@ export function initMoves() {
           .recklessMove(),
       new AttackMove(Moves.PSYCHIC_NOISE, Type.PSYCHIC, MoveCategory.SPECIAL, 75, 100, 10, -1, 0, 9)
           .soundBased()
-          .partial(),
+          .attr(AddBattlerTagAttr, BattlerTagType.HEAL_BLOCKED, false, false, 2),
       new AttackMove(Moves.UPPER_HAND, Type.FIGHTING, MoveCategory.PHYSICAL, 65, 100, 15, 100, 3, 9)
           .attr(FlinchAttr)
       .condition((user, target, move) => user.scene.currentBattle.turnCommands[target.getBattlerIndex()]?.command === Command.FIGHT && !target.turnData.acted && allMoves[user.scene.currentBattle.turnCommands[target.getBattlerIndex()]?.move?.move!].category !== MoveCategory.STATUS && allMoves[user.scene.currentBattle.turnCommands[target.getBattlerIndex()]?.move?.move!].priority > 0 )

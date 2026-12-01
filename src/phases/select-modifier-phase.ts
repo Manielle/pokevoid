@@ -1,3 +1,4 @@
+import { MyBalance } from "#app/my-version-balance";
 import BattleScene from "#app/battle-scene.js";
 import {ModifierTier} from "#app/modifier/modifier-tier.js";
 import {
@@ -677,7 +678,7 @@ export class SelectModifierPhase extends BattlePhase {
             this.cachedRerollCost = 0;
         } else {
             let wave = this.draftOnly && this.scene.gameMode.isNightmare ? this.scene.currentBattle.waveIndex % 100 : this.scene.currentBattle.waveIndex;
-            this.cachedRerollCost = Math.min(Math.ceil(wave / 10) * baseValue * Math.pow(2, this.rerollCount), Number.MAX_SAFE_INTEGER);
+            this.cachedRerollCost = Math.min(Math.ceil(Math.ceil(wave / 10) * baseValue * Math.pow(MyBalance.rerollGrowth, this.rerollCount)), Number.MAX_SAFE_INTEGER);
         }
         let hasFilter = this.pathNodeFilter !== PathNodeTypeFilter.NONE;
         let permaBaseValue = 300;

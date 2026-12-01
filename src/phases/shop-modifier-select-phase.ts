@@ -1,3 +1,4 @@
+import { MyBalance } from "#app/my-version-balance";
 import BattleScene from "#app/battle-scene.js";
 import {ModifierTier} from "#app/modifier/modifier-tier.js";
 import {ModifierTypeOption, ModifierType, getShopModifierTypeOptions, PermaPartyAbilityModifierType} from "#app/modifier/modifier-type.js";
@@ -363,7 +364,7 @@ export class ShopModifierSelectPhase extends Phase {
             return 0;
         }
         const baseValue = 375;
-        return Math.min(Math.ceil(baseValue * Math.pow(2, this.rerollCount)), Number.MAX_SAFE_INTEGER);
+        return Math.min(Math.ceil(baseValue * Math.pow(MyBalance.rerollGrowth, this.rerollCount)), Number.MAX_SAFE_INTEGER);
     }
 
     end() {

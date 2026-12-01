@@ -1802,6 +1802,104 @@ export class HealBlockedTag extends BattlerTag {
   }
 }
 
+/** my-version: Throat Chop - the target cannot use sound-based moves for 2 turns (checked in PokemonMove.isUsable). */
+export class ThroatChoppedTag extends BattlerTag {
+  constructor(turnCount: number, sourceMove?: Moves, sourceId?: number) {
+    super(BattlerTagType.THROAT_CHOPPED, BattlerTagLapseType.TURN_END, turnCount, sourceMove, sourceId);
+  }
+
+  onAdd(pokemon: Pokemon): void {
+    pokemon.scene.queueMessage(`${getPokemonNameWithAffix(pokemon)} can no longer use sound-based moves!`);
+  }
+
+  onOverlap(_pokemon: Pokemon): void {}
+
+  onRemove(pokemon: Pokemon): void {
+    pokemon.scene.queueMessage(`${getPokemonNameWithAffix(pokemon)} can use sound-based moves again!`);
+  }
+}
+
+/** my-version: Syrup Bomb - the target's Speed drops by 1 at the end of each turn for 3 turns. */
+export class SyrupBombTag extends BattlerTag {
+  constructor(turnCount: number, sourceMove?: Moves, sourceId?: number) {
+    super(BattlerTagType.SYRUP_BOMB, BattlerTagLapseType.TURN_END, turnCount, sourceMove, sourceId);
+  }
+
+  onAdd(pokemon: Pokemon): void {
+    pokemon.scene.queueMessage(`${getPokemonNameWithAffix(pokemon)} got covered in sticky candy syrup!`);
+  }
+
+  onOverlap(_pokemon: Pokemon): void {}
+
+  lapse(pokemon: Pokemon, lapseType: BattlerTagLapseType): boolean {
+    const ret = super.lapse(pokemon, lapseType);
+    if (pokemon.isActive(true)) {
+      pokemon.scene.unshiftPhase(new StatChangePhase(pokemon.scene, pokemon.getBattlerIndex(), false, [ BattleStat.SPD ], -1));
+    }
+    return ret;
+  }
+}
+
+/** my-version: Rage - while raging, the user's Attack rises by 1 each time it is hit. Ends when the user makes its next move (Rage re-applies it). */
+export class RageTag extends BattlerTag {
+  constructor(sourceMove?: Moves, sourceId?: number) {
+    super(BattlerTagType.RAGE, [ BattlerTagLapseType.CUSTOM, BattlerTagLapseType.PRE_MOVE ], 1, sourceMove, sourceId);
+  }
+
+  lapse(pokemon: Pokemon, lapseType: BattlerTagLapseType): boolean {
+    if (lapseType === BattlerTagLapseType.CUSTOM) {
+      if (!pokemon.isFainted()) {
+        pokemon.scene.queueMessage(`${getPokemonNameWithAffix(pokemon)}'s rage is building!`);
+        pokemon.scene.unshiftPhase(new StatChangePhase(pokemon.scene, pokemon.getBattlerIndex(), true, [ BattleStat.ATK ], 1));
+      }
+      return true;
+    }
+    return false;
+  }
+}
+
+/** my-version: Autotomize - each use makes the user 100 kg lighter (see Pokemon.getWeight). */
+export class AutotomizedTag extends BattlerTag {
+  public stacks: number = 1;
+
+  constructor(sourceMove?: Moves, sourceId?: number) {
+    super(BattlerTagType.AUTOTOMIZED, BattlerTagLapseType.CUSTOM, 1, sourceMove, sourceId);
+  }
+
+  loadTag(source: BattlerTag | any): void {
+    super.loadTag(source);
+    this.stacks = source.stacks || 1;
+  }
+
+  onAdd(pokemon: Pokemon): void {
+    pokemon.scene.queueMessage(`${getPokemonNameWithAffix(pokemon)} became nimble!`);
+  }
+
+  onOverlap(pokemon: Pokemon): void {
+    this.stacks++;
+    this.onAdd(pokemon);
+  }
+
+  lapse(_pokemon: Pokemon, _lapseType: BattlerTagLapseType): boolean {
+    return true;
+  }
+}
+
+/** my-version: Tar Shot - the target takes double damage from Fire moves until it leaves the field. */
+export class TarShotTag extends BattlerTag {
+  constructor(sourceMove?: Moves, sourceId?: number) {
+    super(BattlerTagType.TAR_SHOT, BattlerTagLapseType.CUSTOM, 1, sourceMove, sourceId);
+  }
+
+  onAdd(pokemon: Pokemon): void {
+    pokemon.scene.queueMessage(`${getPokemonNameWithAffix(pokemon)} became weaker to fire!`);
+  }
+
+  lapse(_pokemon: Pokemon, _lapseType: BattlerTagLapseType): boolean {
+    return true;
+  }
+}
+
 export class ItemBlockedTag extends BattlerTag {
   constructor(turnCount: number, sourceMove?: Moves, sourceId?: number) {
     super(BattlerTagType.ITEM_BLOCKED, BattlerTagLapseType.TURN_END, turnCount, sourceMove, sourceId);
@@ -1995,6 +2093,16 @@ export function getBattlerTag(tagType: BattlerTagType, turnCount: number, source
       return new HealBlockedTag(turnCount, sourceMove, sourceId);
     case BattlerTagType.ITEM_BLOCKED:
       return new ItemBlockedTag(turnCount, sourceMove, sourceId);
+    case BattlerTagType.THROAT_CHOPPED:
+      return new ThroatChoppedTag(turnCount, sourceMove, sourceId);
+    case BattlerTagType.SYRUP_BOMB:
+      return new SyrupBombTag(turnCount, sourceMove, sourceId);
+    case BattlerTagType.RAGE:
+      return new RageTag(sourceMove, sourceId);
+    case BattlerTagType.AUTOTOMIZED:
+      return new AutotomizedTag(sourceMove, sourceId);
+    case BattlerTagType.TAR_SHOT:
+      return new TarShotTag(sourceMove, sourceId);
     case BattlerTagType.TOON_IMMUNITY:
       return new ToonImmunityTag(turnCount, sourceMove, sourceId);
     case BattlerTagType.CRIT_PROTECT:

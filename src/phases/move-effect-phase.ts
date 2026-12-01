@@ -214,6 +214,9 @@ export class MoveEffectPhase extends PokemonPhase {
                             && (!attr.firstHitOnly || firstHit) && (!attr.lastHitOnly || lastHit) && (!attr.firstTargetOnly || firstTarget), user, target, this.move.getMove()).then(() => {
                         return Utils.executeIf(!target.isFainted() || target.canApplyAbility(), () => applyPostDefendAbAttrs(PostDefendAbAttr, target, user, this.move.getMove(), hitResult).then(() => {
                           target.lapseTag(BattlerTagType.BEAK_BLAST_CHARGING);
+                          if (move.category !== MoveCategory.STATUS && hitResult !== HitResult.NO_EFFECT && user !== target) {
+                            target.lapseTag(BattlerTagType.RAGE);
+                          }
                           if (move.category === MoveCategory.PHYSICAL && user.isPlayer() !== target.isPlayer()) {
                             target.lapseTag(BattlerTagType.SHELL_TRAP);
                           }

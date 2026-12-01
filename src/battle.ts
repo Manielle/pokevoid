@@ -1,3 +1,4 @@
+import { fairBossLevel } from "./my-version-balance";
 import BattleScene, { RecoveryBossMode } from "./battle-scene";
 import { EnemyPokemon, PlayerPokemon, QueuedMove } from "./field/pokemon";
 import { Command } from "./ui/command-ui-handler";
@@ -197,7 +198,10 @@ export default class Battle {
           }
         });
 
-        return highestPlayerLevel + 5;
+        if (this.battleSpec === BattleSpec.FINAL_BOSS) {
+          return highestPlayerLevel + 5;
+        }
+        return fairBossLevel(playerParty.map(pokemon => pokemon.level));
       }
 
       let ret = Math.floor(baseLevel * bossMultiplier);

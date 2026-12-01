@@ -1,3 +1,4 @@
+import { MyBalance } from "#app/my-version-balance";
 import BattleScene from "#app/battle-scene";
 import { BattleType, BattlerIndex } from "#app/battle";
 import { FaintPhase } from "./faint-phase";
@@ -83,7 +84,46 @@ export class EncounterPhase extends BattlePhase {
     }
   }
 
+  /** my-version: before a boss wave, revive fainted Pokemon at half HP and refill PP (once per battle, not on save reload). */
+  private applyPreBossRecovery(): void {
+    const battle = this.scene.currentBattle as any;
+    if (this.loaded || !battle || battle.preBossRecoveryDone || MyBalance.preBossReviveHpRatio <= 0) {
+      return;
+    }
+    if (!this.scene.gameMode.isBoss(battle.waveIndex)) {
+      return;
+    }
+    battle.preBossRecoveryDone = true;
+
+    let revived = 0;
+    let ppRestored = false;
+    for (const pokemon of this.scene.getParty()) {
+      if (pokemon.isFainted()) {
+        pokemon.resetStatus();
+        pokemon.hp = Math.max(1, Math.floor(pokemon.getMaxHp() * MyBalance.preBossReviveHpRatio));
+        revived++;
+      }
+      for (const move of pokemon.moveset) {
+        if (move && move.ppUsed > 0) {
+          move.ppUsed = 0;
+          ppRestored = true;
+        }
+      }
+    }
+    if (revived > 0 || ppRestored) {
+      const parts: string[] = [];
+      if (revived > 0) {
+        parts.push(revived === 1 ? "1 fainted Pok\u00e9mon was revived" : `${revived} fainted Pok\u00e9mon were revived`);
+      }
+      if (ppRestored) {
+        parts.push("PP was restored");
+      }
+      this.scene.queueMessage(`A boss is near! ${parts.join(" and ")}.`);
+    }
+  }
+
   private doStart() {
+    this.applyPreBossRecovery();
     let battle = this.scene.currentBattle;
     if (!this.scene.disableCutscenes &&
       !this.loaded &&
