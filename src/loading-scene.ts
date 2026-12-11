@@ -1192,7 +1192,12 @@ export class LoadingScene extends SceneBase {
         disableCutscenes = JSON.parse(raw)?.["DISABLE_CUTSCENES"] === 1;
       }
     } catch {}
-    return !disableCutscenes && !this.shouldDeferIntroToTitle();
+    // my-version: the boot intro plays once per device, not on every load.
+    let introSeen = false;
+    try {
+      introSeen = localStorage.getItem("myVersionIntroSeen") === "1";
+    } catch {}
+    return !disableCutscenes && !introSeen && !this.shouldDeferIntroToTitle();
   }
 
   private shouldDeferIntroToTitle(): boolean {
@@ -1269,6 +1274,9 @@ export class LoadingScene extends SceneBase {
     });
 
     const variant = this.getIntroVariant();
+    try {
+      localStorage.setItem("myVersionIntroSeen", "1");
+    } catch {}
     this.scene.launch(IntroCutsceneScene.KEY, { variant });
   }
 

@@ -111,6 +111,17 @@ export class TitlePhase extends Phase {
         this.scene.quickPlayWeakenFights = 0;
         this.scene.quickPlayLastEventWave = 0;
 
+        // my-version: no forced opening tutorial or story intro. A new save goes straight to the title menu.
+        const onboardingStats = this.scene.gameData.gameStats;
+        if (!onboardingStats.onboardingTutorialComplete && !this.scene.gameData.tutorialOnboardActive) {
+            onboardingStats.onboardingTutorialComplete = true;
+            onboardingStats.firstTimeFtlAutoStartComplete = true;
+            onboardingStats.cutsceneTitleAShown = true;
+            this.scene.gameData.isNewPlayer = false;
+            TitlePhase.tutorialBattlePending = false;
+            this.scene.gameData.saveSystem();
+        }
+
         if (DEBUG_TEST_SLIDESHOW_CUTSCENE && !TitlePhase.debugCutsceneMenuDisabled) {
             this.scene.clearAllPhaseQueues();
             this.scene.ui.clearText();
