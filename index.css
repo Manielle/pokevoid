@@ -170,8 +170,17 @@ canvas {
   display: none;
 }
 
-#touchControls:not([data-ui-mode='COMMAND']):not([data-ui-mode='MODIFIER_SELECT']):not([data-ui-mode='SHOP_SELECT']):not([data-ui-mode='FIGHT']):not([data-ui-mode='BALL']):not([data-ui-mode='TARGET_SELECT']) #apad #apadStats {
+#touchControls:not([data-ui-mode='COMMAND']):not([data-ui-mode='MODIFIER_SELECT']):not([data-ui-mode='LOOT_REWARD_SELECT']):not([data-ui-mode='SHOP_SELECT']):not([data-ui-mode='FIGHT']):not([data-ui-mode='BALL']):not([data-ui-mode='TARGET_SELECT']) #apad #apadStats {
   display: none;
+}
+
+/* my-version: on reward screens this button opens and closes the details of the selected card */
+#apadStats .statsInfo, #touchControls[data-ui-mode='LOOT_REWARD_SELECT'] #apadStats .statsKey {
+  display: none;
+}
+
+#touchControls[data-ui-mode='LOOT_REWARD_SELECT'] #apadStats .statsInfo {
+  display: inline;
 }
 
 #apad .apadRectBtnContainer + .apadSqBtnContainer {

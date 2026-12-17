@@ -19,6 +19,7 @@ import { adjustDuelmonIconScale } from "#app/data/pokemon-species";
 import { intToRoman } from "#app/utils";
 import { ModifierTooltipUtils } from "#app/ui/modifier-tooltip-utils";
 import { attachModalBackground } from "./modal-background-utils";
+import type { EvolutionPotential, PotentialEntry } from "#app/system/evolution-potential";
 import { Mode } from "./mode";
 import { getFieldEffectText } from "#app/ui/arena-flyout";
 import { WeatherType } from "#enums/weather-type";
@@ -63,6 +64,7 @@ export class PokemonBattleTooltipUtils {
 
   private static _activeTooltipWidth = 130;
   private static readonly TOOLTIP_WIDTH = 130;
+  static readonly POTENTIAL_WIDTH = 78;
   private static readonly PADDING = 6;
   private static readonly RARITY_BAR_HEIGHT = 6;
   private static readonly SECTION_LINE_COLOR = 0x666666;
@@ -100,7 +102,7 @@ export class PokemonBattleTooltipUtils {
     this.showView(scene, pokemon, 0, false);
   }
 
-  static showView(scene: BattleScene, pokemon: Pokemon, viewIndex: number = 0, showNav: boolean = true, positionOverride?: { x: number; anchorY?: number }, displayOptions?: { replaceFieldWithType?: boolean; natureSuffix?: string; itemPageIndex?: number; shinyStatSwaps?: { from: number; to: number }[]; comparisonStats?: number[] }): void {
+  static showView(scene: BattleScene, pokemon: Pokemon, viewIndex: number = 0, showNav: boolean = true, positionOverride?: { x: number; anchorY?: number }, displayOptions?: { replaceFieldWithType?: boolean; natureSuffix?: string; itemPageIndex?: number; shinyStatSwaps?: { from: number; to: number }[]; comparisonStats?: number[]; potential?: { entries: EvolutionPotential; x: number }; onTap?: () => void }): void {
     this.hide();
     this.clearTweakTargets();
 
@@ -288,7 +290,76 @@ export class PokemonBattleTooltipUtils {
     if (positionOverride) {
       scene.uiContainer.remove(this.container);
     }
+    if (displayOptions?.potential) {
+      this.renderPotentialPanel(scene, this.container, displayOptions.potential.entries, displayOptions.potential.x - uiX, rarityColors.border, displayOptions.onTap);
+    }
+    if (displayOptions?.onTap) {
+      nsBg.setInteractive().on("pointerdown", displayOptions.onTap);
+    }
     this.attachTooltipContainer(scene, this.container, uiX, uiY, !!positionOverride);
+  }
+
+  /** my-version: side panel listing what a Quick Play draft Pokemon can become. `x` is relative to the tooltip. */
+  private static renderPotentialPanel(scene: BattleScene, container: Phaser.GameObjects.Container, potential: EvolutionPotential, x: number, titleColor: number, onTap?: () => void): void {
+    const width = this.POTENTIAL_WIDTH;
+    const bg = scene.add.nineslice(0, 0, "tooltip_info", undefined, width, 100, 12, 12, 12, 12);
+    bg.setOrigin(0, 0);
+    const title = addTextObject(scene, width / 2, 8, "Potential", TextStyle.WINDOW, { fontSize: "40px" });
+    title.setOrigin(0.5, 0.5);
+    title.setTint(titleColor);
+    const children: Phaser.GameObjects.GameObject[] = [ bg, title ];
+    const typeAtlas = getLocalizedSpriteKey("types");
+    const left = this.PADDING + 2;
+    const right = width - this.PADDING - 1;
+    let y = 15;
+
+    const addNote = (text: string) => {
+      const note = addTextObject(scene, left, y + 1, text, TextStyle.WINDOW, { fontSize: "31px" });
+      note.setOrigin(0, 0);
+      note.setColor("#a0a0a0");
+      children.push(note);
+      y += 9;
+    };
+    const addSection = (label: string, entries: PotentialEntry[], maxRows: number) => {
+      y = this.renderSectionHeader(scene, children, label, left, y, width);
+      const shown = entries.length > maxRows ? entries.slice(0, maxRows - 1) : entries;
+      for (const entry of shown) {
+        entry.types.forEach((type, i) => {
+          const icon = scene.add.sprite(left + i * 11, y + 4, typeAtlas, Type[type].toLowerCase());
+          icon.setScale(0.32);
+          icon.setOrigin(0, 0.5);
+          children.push(icon);
+        });
+        const total = addTextObject(scene, right, y + 1, `${entry.baseTotal}`, TextStyle.WINDOW, { fontSize: "31px" });
+        total.setOrigin(1, 0);
+        const name = addTextObject(scene, left + 23, y + 1, entry.name, TextStyle.WINDOW, { fontSize: "31px" });
+        name.setOrigin(0, 0);
+        const nameWidth = right - total.displayWidth - 2 - name.x;
+        if (name.displayWidth > nameWidth) {
+          name.setScale(name.scaleX * nameWidth / name.displayWidth, name.scaleY);
+        }
+        children.push(name, total);
+        y += 9;
+      }
+      if (shown.length < entries.length) {
+        addNote(`+${entries.length - shown.length} more`);
+      }
+      y += 2;
+    };
+
+    if (potential.evolutions.length) {
+      addSection("EVOLVES INTO", potential.evolutions, 8);
+    } else {
+      addNote("No evolution");
+    }
+    if (potential.forms.length) {
+      addSection("FORMS", potential.forms, 6);
+    }
+    bg.setDisplaySize(width, y + 6);
+    if (onTap) {
+      bg.setInteractive().on("pointerdown", onTap);
+    }
+    container.add(scene.add.container(x, 0, children));
   }
 
   private static formatPokemonTitle(pokemon: Pokemon): string {

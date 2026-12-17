@@ -99,7 +99,9 @@ import { SpeciesFormKey } from "../enums/species-form-key";
 import { Species } from "#enums/species";
 import { RunDuration } from "#enums/quest-type-conditions";
 import { PokemonBattleTooltipUtils } from "./pokemon-battle-tooltip-utils";
+import type { EvolutionPotential } from "../system/evolution-potential";
 import { isPrimaryPointer } from "./pointer-utils";
+import { hasTouchscreen } from "../touch-controls";
 
 export const SHOP_OPTIONS_ROW_LIMIT = 12;
 const ALT_SPEEDUP = 0.425;
@@ -1361,7 +1363,18 @@ export default class ModifierSelectUiHandler extends AwaitableUiHandler {
           posX = (xR + battleTooltipW > modalW) ? xL : xR;
           posX = Math.max(4, Math.min(modalW - battleTooltipW - 4, posX));
         }
-        PokemonBattleTooltipUtils.showView(this.scene, pokemon, 0, false, { x: posX, anchorY: selectedOpt?.y }, { replaceFieldWithType: true, natureSuffix: natureName, shinyStatSwaps: (pokemon as any)._shinyPowerStatSwaps });
+        // my-version: Quick Play draft cards list every final evolution and form beside the details
+        const entries = (type as any).evolutionPotential as EvolutionPotential | undefined;
+        let potential: { entries: EvolutionPotential; x: number } | undefined;
+        if (entries && selectedOpt) {
+          const panelW = PokemonBattleTooltipUtils.POTENTIAL_WIDTH;
+          const spots = posX > selectedOpt.x
+            ? [ posX + battleTooltipW + 2, selectedOpt.x - halfCard - 2 - panelW ]
+            : [ posX - 2 - panelW, selectedOpt.x + halfCard + 2 ];
+          const x = spots.find(spot => spot >= 2 && spot + panelW <= modalW - 2) ?? 2;
+          potential = { entries, x };
+        }
+        PokemonBattleTooltipUtils.showView(this.scene, pokemon, 0, false, { x: posX, anchorY: selectedOpt?.y }, { replaceFieldWithType: true, natureSuffix: natureName, shinyStatSwaps: (pokemon as any)._shinyPowerStatSwaps, potential, onTap: hasTouchscreen() ? () => this.processInput(Button.CYCLE_ABILITY) : undefined });
       }
       else if (type instanceof ForbiddenFormUnlockModifierType) {
         this.hideUpgradeTooltip();
@@ -1840,34 +1853,9 @@ export default class ModifierSelectUiHandler extends AwaitableUiHandler {
     this.showDetailsHintContainer.setDepth(10000000000);
     this.showDetailsHintContainer.setInteractive(new Phaser.Geom.Rectangle(-4, -8, 120, 16), Phaser.Geom.Rectangle.Contains);
     this.showDetailsHintContainer.on("pointerdown", (pointer: Phaser.Input.Pointer) => {
-      if ((this.scene as BattleScene).ui.getMode() !== Mode.MODIFIER_SELECT) return;
+      if ((this.scene as BattleScene).ui.getMode() !== this.storedUIMode) return;
       if (!isPrimaryPointer(pointer)) return;
-      const option = this.getCurrentSelectedOption();
-      const type = option?.modifierTypeOption?.type;
-      if (!type) {
-        return;
-      }
-      const highestWave = ((this.scene as BattleScene).gameData?.gameStats?.highestWaveReached || 0);
-      const inSkillTreeModifierContext = (this.scene as BattleScene).skillTreeModifierContext === true;
-      const isForbiddenFormUnlock = type instanceof ForbiddenFormUnlockModifierType;
-      const isRankUpContext = type?.group === "rankup";
-      const tooltipLocked = false;
-      if (tooltipLocked) {
-        return;
-      }
-      if (!this.scene.modifierTooltipsEnabled) {
-        this.setModifierTooltipsEnabled(true);
-        this.updateShowDetailsHint(option, true);
-        this.setCursor(this.cursor);
-      } else {
-        this.setModifierTooltipsEnabled(false);
-        this.hideUpgradeTooltip();
-        this.moveInfoOverlay.clear();
-        this.moveInfoOverlay.setVisible(false);
-        this.moveInfoOverlay.active = false;
-        this.updateShowDetailsHint(option, true);
-        this.setCursor(this.cursor);
-      }
+      this.processInput(Button.CYCLE_ABILITY); // same as pressing the key shown on the label
     });
     this.scene.ui.add(this.showDetailsHintContainer);
   }
@@ -1888,6 +1876,12 @@ export default class ModifierSelectUiHandler extends AwaitableUiHandler {
       this.showDetailsHintKeySprite.setTexture(gamepadType);
       this.showDetailsHintKeySprite.setFrame(iconPath);
       this.showDetailsHintKeySprite.setScale(scale);
+      // my-version: a phone has no E key; the label itself is the button there
+      const isTouch = this.scene.inputMethod === "touch" || (hasTouchscreen() && this.scene.inputMethod !== "gamepad");
+      this.showDetailsHintKeySprite.setVisible(!isTouch);
+      if (isTouch) {
+        this.showDetailsHintKeySprite.setScale(0);
+      }
     }
     if (this.showDetailsHintLabel) {
       const forceShowDetails = this.firstFocusPending;
@@ -1997,7 +1991,7 @@ export default class ModifierSelectUiHandler extends AwaitableUiHandler {
     container.add([keySprite, label]);
     container.setInteractive(new Phaser.Geom.Rectangle(-(tooltipWidth / 2), -8, tooltipWidth, 16), Phaser.Geom.Rectangle.Contains);
     container.on("pointerdown", (pointer: Phaser.Input.Pointer) => {
-      if ((this.scene as BattleScene).ui.getMode() !== Mode.MODIFIER_SELECT) return;
+      if ((this.scene as BattleScene).ui.getMode() !== this.storedUIMode) return;
       if (!isPrimaryPointer(pointer)) return;
       if (!this.scene.modifierTooltipsEnabled) {
         return;
@@ -2042,7 +2036,7 @@ export default class ModifierSelectUiHandler extends AwaitableUiHandler {
     container.add([keySprite, label]);
     container.setInteractive(new Phaser.Geom.Rectangle(-60, -6, 200, 12), Phaser.Geom.Rectangle.Contains);
     container.on("pointerdown", (pointer: Phaser.Input.Pointer) => {
-      if ((this.scene as BattleScene).ui.getMode() !== Mode.MODIFIER_SELECT) return;
+      if ((this.scene as BattleScene).ui.getMode() !== this.storedUIMode) return;
       if (!isPrimaryPointer(pointer)) return;
       if (this.partyDetailsContext) {
         this.enterPartyDetailsMode();
@@ -2079,7 +2073,7 @@ export default class ModifierSelectUiHandler extends AwaitableUiHandler {
     container.add([keySprite, label]);
     container.setInteractive(new Phaser.Geom.Rectangle(-60, -6, 200, 12), Phaser.Geom.Rectangle.Contains);
     container.on("pointerdown", (pointer: Phaser.Input.Pointer) => {
-      if ((this.scene as BattleScene).ui.getMode() !== Mode.MODIFIER_SELECT) return;
+      if ((this.scene as BattleScene).ui.getMode() !== this.storedUIMode) return;
       if (!isPrimaryPointer(pointer)) return;
       if (this.forbiddenFormDetailsActive) {
         this.exitForbiddenFormDetailsMode();
@@ -2211,7 +2205,7 @@ export default class ModifierSelectUiHandler extends AwaitableUiHandler {
     this.fusionTitleLeftArrow.setOrigin(0.5, 0.5);
     this.fusionTitleLeftArrow.setInteractive({ useHandCursor: true });
     this.fusionTitleLeftArrow.on("pointerdown", (pointer: Phaser.Input.Pointer) => {
-      if ((this.scene as BattleScene).ui.getMode() !== Mode.MODIFIER_SELECT) return;
+      if ((this.scene as BattleScene).ui.getMode() !== this.storedUIMode) return;
       if (!isPrimaryPointer(pointer)) return;
       if (this.shiftFusionPartner(-1)) this.getUi().playSelect();
     });
@@ -2222,7 +2216,7 @@ export default class ModifierSelectUiHandler extends AwaitableUiHandler {
     this.fusionTitleRightArrow.setOrigin(0.5, 0.5);
     this.fusionTitleRightArrow.setInteractive({ useHandCursor: true });
     this.fusionTitleRightArrow.on("pointerdown", (pointer: Phaser.Input.Pointer) => {
-      if ((this.scene as BattleScene).ui.getMode() !== Mode.MODIFIER_SELECT) return;
+      if ((this.scene as BattleScene).ui.getMode() !== this.storedUIMode) return;
       if (!isPrimaryPointer(pointer)) return;
       if (this.shiftFusionPartner(1)) this.getUi().playSelect();
     });
@@ -2273,7 +2267,7 @@ export default class ModifierSelectUiHandler extends AwaitableUiHandler {
     left.setOrigin(0.5, 0.5);
     left.setInteractive({ useHandCursor: true });
     left.on("pointerdown", (pointer: Phaser.Input.Pointer) => {
-      if ((this.scene as BattleScene).ui.getMode() !== Mode.MODIFIER_SELECT) return;
+      if ((this.scene as BattleScene).ui.getMode() !== this.storedUIMode) return;
       if (!isPrimaryPointer(pointer)) return;
       if (this.shiftFusionPartner(-1)) {
         this.getUi().playSelect();
@@ -2284,7 +2278,7 @@ export default class ModifierSelectUiHandler extends AwaitableUiHandler {
     right.setOrigin(0.5, 0.5);
     right.setInteractive({ useHandCursor: true });
     right.on("pointerdown", (pointer: Phaser.Input.Pointer) => {
-      if ((this.scene as BattleScene).ui.getMode() !== Mode.MODIFIER_SELECT) return;
+      if ((this.scene as BattleScene).ui.getMode() !== this.storedUIMode) return;
       if (!isPrimaryPointer(pointer)) return;
       if (this.shiftFusionPartner(1)) {
         this.getUi().playSelect();
@@ -3647,7 +3641,7 @@ export default class ModifierSelectUiHandler extends AwaitableUiHandler {
     container.add([keySprite, label]);
     container.setInteractive(new Phaser.Geom.Rectangle(-60, -6, 200, 12), Phaser.Geom.Rectangle.Contains);
     container.on("pointerdown", (pointer: Phaser.Input.Pointer) => {
-      if ((this.scene as BattleScene).ui.getMode() !== Mode.MODIFIER_SELECT) return;
+      if ((this.scene as BattleScene).ui.getMode() !== this.storedUIMode) return;
       if (!isPrimaryPointer(pointer)) return;
       this.enterMoveUpgradeDetailsMode();
     });
@@ -3675,7 +3669,7 @@ export default class ModifierSelectUiHandler extends AwaitableUiHandler {
     container.add([keySprite, label]);
     container.setInteractive(new Phaser.Geom.Rectangle(-60, -6, 200, 12), Phaser.Geom.Rectangle.Contains);
     container.on("pointerdown", (pointer: Phaser.Input.Pointer) => {
-      if ((this.scene as BattleScene).ui.getMode() !== Mode.MODIFIER_SELECT) return;
+      if ((this.scene as BattleScene).ui.getMode() !== this.storedUIMode) return;
       if (!isPrimaryPointer(pointer)) return;
       this.exitMoveUpgradeDetailsMode();
     });
@@ -3690,7 +3684,7 @@ export default class ModifierSelectUiHandler extends AwaitableUiHandler {
     left.setOrigin(0.5, 0.5);
     left.setInteractive({ useHandCursor: true });
     left.on("pointerdown", (pointer: Phaser.Input.Pointer) => {
-      if ((this.scene as BattleScene).ui.getMode() !== Mode.MODIFIER_SELECT) return;
+      if ((this.scene as BattleScene).ui.getMode() !== this.storedUIMode) return;
       if (!isPrimaryPointer(pointer)) return;
       if (this.moveUpgradePreviewTier > this.moveUpgradeCurrentTier) {
         this.moveUpgradePreviewTier--;
@@ -3703,7 +3697,7 @@ export default class ModifierSelectUiHandler extends AwaitableUiHandler {
     right.setOrigin(0.5, 0.5);
     right.setInteractive({ useHandCursor: true });
     right.on("pointerdown", (pointer: Phaser.Input.Pointer) => {
-      if ((this.scene as BattleScene).ui.getMode() !== Mode.MODIFIER_SELECT) return;
+      if ((this.scene as BattleScene).ui.getMode() !== this.storedUIMode) return;
       if (!isPrimaryPointer(pointer)) return;
       if (this.moveUpgradePreviewTier < this.moveUpgradePreviewMaxTier) {
         this.moveUpgradePreviewTier++;

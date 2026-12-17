@@ -54,6 +54,7 @@ import { isPrimaryPointer } from "./pointer-utils";
 import { getBerryStatLabel } from "../data/berry";
 import { ChampionUtils } from "../system/champion-utils";
 import { pokemonEvolutions } from "../data/pokemon-evolutions";
+import type { EvolutionPotential } from "../system/evolution-potential";
 import { getPokemonSpecies } from "../data/pokemon-species";
 import { ModifierTier } from "../modifier/modifier-tier";
 import { playCondenseTrailTransition, getEffectCount, CondenseTrailHandle } from "../field/condense-trail-transition";
@@ -172,7 +173,8 @@ export default class LootRewardSelectUiHandler extends ModifierSelectUiHandler {
   protected omegaMoneyText: Phaser.GameObjects.Text | null = null;
 
   private cardFrames: Map<ModifierOption, Phaser.GameObjects.Image> = new Map();
-  private cardSecondaryTexts: Map<ModifierOption, Phaser.GameObjects.Text> = new Map();
+  // A container on Quick Play draft cards (secondary text + evolution potential), a plain text otherwise
+  private cardSecondaryTexts: Map<ModifierOption, Phaser.GameObjects.Text | Phaser.GameObjects.Container> = new Map();
 
   private buttonFrames: Phaser.GameObjects.Image[] = [];
 
@@ -1102,7 +1104,8 @@ export default class LootRewardSelectUiHandler extends ModifierSelectUiHandler {
         const hitW = frameW + pad * 2;
         const hitH = frameH + pad * 2;
         opt.setInteractive(new Phaser.Geom.Rectangle(hitX, hitY, hitW, hitH), Phaser.Geom.Rectangle.Contains);
-        opt.on("pointerover", () => {
+        opt.on("pointerover", (pointer: Phaser.Input.Pointer) => {
+          if (pointer.wasTouch) return; // my-version: taps are handled by pointerdown
           if ((this.scene as BattleScene).ui.getMode() !== this.storedUIMode) return;
           if (this._lootAnimating) return;
           this.tooltipDeferredUntilUserInput = false;
@@ -1123,6 +1126,7 @@ export default class LootRewardSelectUiHandler extends ModifierSelectUiHandler {
           if ((this.scene as BattleScene).ui.getMode() !== this.storedUIMode) return;
           if (this._lootAnimating) return;
           if (!isPrimaryPointer(pointer)) return;
+          this.openDetailsOnTouch(pointer);
           if (this.rowCursor !== 1) {
             this.setRowCursor(1);
             this.setCursor(m);
@@ -1134,7 +1138,8 @@ export default class LootRewardSelectUiHandler extends ModifierSelectUiHandler {
             this.processInput(Button.ACTION);
           }
         });
-        opt.on("pointerout", () => {
+        opt.on("pointerout", (pointer: Phaser.Input.Pointer) => {
+          if (pointer.wasTouch) return; // my-version: lifting the finger must not close the details
           this._hoverActive = false;
           this.hideUpgradeTooltip();
           this.moveInfoOverlay.clear();
@@ -1527,7 +1532,8 @@ export default class LootRewardSelectUiHandler extends ModifierSelectUiHandler {
     for (let i = 0; i < this.shopStripIcons.length; i++) {
       const icon = this.shopStripIcons[i];
       icon.setInteractive();
-      icon.on("pointerover", () => {
+      icon.on("pointerover", (pointer: Phaser.Input.Pointer) => {
+        if (pointer.wasTouch) return; // my-version: taps are handled by pointerdown
         if ((this.scene as BattleScene).ui.getMode() !== this.storedUIMode) return;
         if (this._lootAnimating) return;
         this._hoverActive = true;
@@ -1554,6 +1560,7 @@ export default class LootRewardSelectUiHandler extends ModifierSelectUiHandler {
         if ((this.scene as BattleScene).ui.getMode() !== this.storedUIMode) return;
         if (this._lootAnimating) return;
         if (!isPrimaryPointer(pointer)) return;
+        this.openDetailsOnTouch(pointer);
         if (this.rowCursor < 2) {
           this.setRowCursor(2);
           if (!this.shopStripFocused) this.setShopStripFocused(true);
@@ -1570,7 +1577,8 @@ export default class LootRewardSelectUiHandler extends ModifierSelectUiHandler {
           this.processInput(Button.ACTION);
         }
       });
-      icon.on("pointerout", () => {
+      icon.on("pointerout", (pointer: Phaser.Input.Pointer) => {
+        if (pointer.wasTouch) return; // my-version: lifting the finger must not close the details
         this._hoverActive = false;
         this.hideUpgradeTooltip();
         this.moveInfoOverlay.clear();
@@ -1638,14 +1646,62 @@ export default class LootRewardSelectUiHandler extends ModifierSelectUiHandler {
         const secY = isCollectedType ? 33.5 : 31.5;
         const text = addTextObject(this.scene, -0.5, secY, secondaryText, TextStyle.SUMMARY_GOLD, { fontSize: secFontSize });
         text.setOrigin(0.5, 0);
-        text.setAlpha(0);
-        text.setVisible(false);
-        option.add(text);
-        this.cardSecondaryTexts.set(option, text);
+        const potential = (option.modifierTypeOption.type as any)?.evolutionPotential as EvolutionPotential | undefined;
+        const secondary = potential ? this.addCardPotential(text, potential) : text;
+        secondary.setAlpha(0);
+        secondary.setVisible(false);
+        option.add(secondary);
+        this.cardSecondaryTexts.set(option, secondary);
       }
 
     }
   }
+
+  /**
+   * my-version: adds what a Quick Play draft Pokemon can become to its card: final evolution above the sprite, best form
+   * below it. Returns a container holding these and `text`, so they all follow its reveal and focus effects.
+   */
+  private addCardPotential(text: Phaser.GameObjects.Text, potential: EvolutionPotential): Phaser.GameObjects.Container {
+    const container = this.scene.add.container(text.x, text.y, [ text.setPosition(0, 0) ]);
+    const maxWidth = 41;
+    const addLine = (y: number, label: string, color: string) => {
+      const line = addTextObject(this.scene, 0, y - container.y, label, TextStyle.WINDOW, { fontSize: "34px" });
+      line.setOrigin(0.5, 0);
+      line.setColor(color);
+      if (line.displayWidth > maxWidth) {
+        line.setScale(line.scaleX * maxWidth / line.displayWidth, line.scaleY);
+      }
+      container.add(line);
+    };
+    const addTypes = (y: number, types: Type[]) => {
+      const atlas = Utils.getLocalizedSpriteKey("types");
+      types.forEach((type, i) => {
+        const icon = this.scene.add.sprite((i - (types.length - 1) / 2) * 12, y - container.y, atlas, Type[type].toLowerCase());
+        icon.setScale(0.34);
+        icon.setOrigin(0.5, 0);
+        container.add(icon);
+      });
+    };
+
+    const { evolutions, forms } = potential;
+    const [ bestEvolution ] = evolutions;
+    if (!bestEvolution) {
+      addLine(-25.5, "No evolution", "#a0a0a0");
+    } else if (evolutions.length === 1) {
+      addLine(-25.5, `${bestEvolution.name} ${bestEvolution.baseTotal}`, "#78c850");
+      addTypes(-20, bestEvolution.types);
+    } else {
+      const worst = evolutions[evolutions.length - 1].baseTotal;
+      const range = worst === bestEvolution.baseTotal ? `${worst}` : `${worst}-${bestEvolution.baseTotal}`;
+      addLine(-25.5, `${evolutions.length} evolutions`, "#78c850");
+      addLine(-20, `BST ${range}`, "#78c850");
+    }
+    if (forms.length && forms[0].baseTotal > (bestEvolution?.baseTotal ?? potential.baseTotal)) {
+      addLine(10, `${forms[0].shortName} ${forms[0].baseTotal}`, "#f8b0f8");
+    }
+    return container;
+  }
+
   protected shouldDrawFocusChip(): boolean {
     return false;
   }
@@ -2501,7 +2557,8 @@ export default class LootRewardSelectUiHandler extends ModifierSelectUiHandler {
       const hitW = frameW + pad * 2;
       const hitH = frameH + pad * 2;
       opt.setInteractive(new Phaser.Geom.Rectangle(hitX, hitY, hitW, hitH), Phaser.Geom.Rectangle.Contains);
-      opt.on("pointerover", () => {
+      opt.on("pointerover", (pointer: Phaser.Input.Pointer) => {
+        if (pointer.wasTouch) return; // my-version: taps are handled by pointerdown
         if (this._lootAnimating) return;
         this._hoverActive = true;
         this._isMouseHoverPreview = true;
@@ -2516,6 +2573,7 @@ export default class LootRewardSelectUiHandler extends ModifierSelectUiHandler {
       opt.on("pointerdown", (pointer: Phaser.Input.Pointer) => {
         if (this._lootAnimating) return;
         if (!isPrimaryPointer(pointer)) return;
+        this.openDetailsOnTouch(pointer);
         if (this.rowCursor !== 1) {
           this.setRowCursor(1);
           this.setCursor(m);
@@ -2527,7 +2585,8 @@ export default class LootRewardSelectUiHandler extends ModifierSelectUiHandler {
           this.processInput(Button.ACTION);
         }
       });
-      opt.on("pointerout", () => {
+      opt.on("pointerout", (pointer: Phaser.Input.Pointer) => {
+        if (pointer.wasTouch) return; // my-version: lifting the finger must not close the details
         this._hoverActive = false;
         this.hideUpgradeTooltip();
         this.moveInfoOverlay.clear();
@@ -2633,7 +2692,8 @@ export default class LootRewardSelectUiHandler extends ModifierSelectUiHandler {
       const hitW = frameW + pad * 2;
       const hitH = frameH + pad * 2;
       opt.setInteractive(new Phaser.Geom.Rectangle(hitX, hitY, hitW, hitH), Phaser.Geom.Rectangle.Contains);
-      opt.on("pointerover", () => {
+      opt.on("pointerover", (pointer: Phaser.Input.Pointer) => {
+        if (pointer.wasTouch) return; // my-version: taps are handled by pointerdown
         if (this._lootAnimating) return;
         this._hoverActive = true;
         this._isMouseHoverPreview = true;
@@ -2648,6 +2708,7 @@ export default class LootRewardSelectUiHandler extends ModifierSelectUiHandler {
       opt.on("pointerdown", (pointer: Phaser.Input.Pointer) => {
         if (this._lootAnimating) return;
         if (!isPrimaryPointer(pointer)) return;
+        this.openDetailsOnTouch(pointer);
         if (this.rowCursor !== 1) {
           this.setRowCursor(1);
           this.setCursor(m);
@@ -2659,7 +2720,8 @@ export default class LootRewardSelectUiHandler extends ModifierSelectUiHandler {
           this.processInput(Button.ACTION);
         }
       });
-      opt.on("pointerout", () => {
+      opt.on("pointerout", (pointer: Phaser.Input.Pointer) => {
+        if (pointer.wasTouch) return; // my-version: lifting the finger must not close the details
         this._hoverActive = false;
         this.hideUpgradeTooltip();
         this.moveInfoOverlay.clear();
@@ -3246,7 +3308,8 @@ export default class LootRewardSelectUiHandler extends ModifierSelectUiHandler {
       const hitW = frameW + pad * 2;
       const hitH = frameH + pad * 2;
       opt.setInteractive(new Phaser.Geom.Rectangle(hitX, hitY, hitW, hitH), Phaser.Geom.Rectangle.Contains);
-      opt.on("pointerover", () => {
+      opt.on("pointerover", (pointer: Phaser.Input.Pointer) => {
+        if (pointer.wasTouch) return; // my-version: taps are handled by pointerdown
         if (this._lootAnimating) return;
         this._hoverActive = true;
         this._isMouseHoverPreview = true;
@@ -3261,6 +3324,7 @@ export default class LootRewardSelectUiHandler extends ModifierSelectUiHandler {
       opt.on("pointerdown", (pointer: Phaser.Input.Pointer) => {
         if (this._lootAnimating) return;
         if (!isPrimaryPointer(pointer)) return;
+        this.openDetailsOnTouch(pointer);
         if (this.rowCursor !== 1) {
           this.setRowCursor(1);
           this.setCursor(m);
@@ -3272,7 +3336,8 @@ export default class LootRewardSelectUiHandler extends ModifierSelectUiHandler {
           this.processInput(Button.ACTION);
         }
       });
-      opt.on("pointerout", () => {
+      opt.on("pointerout", (pointer: Phaser.Input.Pointer) => {
+        if (pointer.wasTouch) return; // my-version: lifting the finger must not close the details
         this._hoverActive = false;
         this.hideUpgradeTooltip();
         this.moveInfoOverlay.clear();
@@ -3328,6 +3393,39 @@ export default class LootRewardSelectUiHandler extends ModifierSelectUiHandler {
       this.setShopStripFocused(true);
       this.updateShopStripSelection(this.cursor);
     }
+  }
+
+  /** my-version: C opens and closes the details like E, unless the open details have more pages of their own for C. */
+  public wantsDetailsToggleOnStats(): boolean {
+    const self = this as any;
+    const type = this.getCurrentSelectedOption()?.modifierTypeOption?.type;
+    if (this._lootAnimating || this.rowCursor === 0 || !type || type instanceof MoveUpgradeModifierType) {
+      return false;
+    }
+    if (!this.scene.modifierTooltipsEnabled) {
+      return true;
+    }
+    const hasMorePages = self.partyDetailsActive || self.partyDetailsContext || self.currentModifierContext === "SECTION_RELAY"
+      || self.hasPageableTooltipSection() || self.wantsForbiddenFormCycleOnStats() || self.wantsAltBuildCycleOnStats();
+    return !hasMorePages;
+  }
+
+  /**
+   * my-version: on a phone, tapping a card always opens its details, even if they were closed on the previous one.
+   * A second tap picks the card, but only while its details are open, so nothing is picked unseen.
+   */
+  private openDetailsOnTouch(pointer: Phaser.Input.Pointer): void {
+    if (!pointer.wasTouch) {
+      return;
+    }
+    const self = this as any;
+    if (!this.scene.modifierTooltipsEnabled) {
+      this._clickFocusedIndex = -1;
+      this._clickFocusedShopIndex = -1;
+      self.setModifierTooltipsEnabled(true);
+    }
+    self.firstFocusPending = false;
+    self.tooltipDeferredUntilUserInput = false;
   }
 
   processInput(button: Button): boolean {

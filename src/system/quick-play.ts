@@ -20,6 +20,7 @@ import { allMoves, MoveCategory } from "#app/data/move";
 import { PlayerPokemon, PokemonMove } from "#app/field/pokemon";
 import { AddPokemonModifierType, ModifierTypeOption, PathNodeTypeFilter } from "#app/modifier/modifier-type";
 import { SelectModifierPhase } from "#app/phases/select-modifier-phase";
+import { getEvolutionPotential } from "#app/system/evolution-potential";
 import { handleSaveSlotSelection, setupBattleFlow } from "#app/system/champion-mode-integration";
 import { Species } from "#enums/species";
 import { Moves } from "#enums/moves";
@@ -30,14 +31,17 @@ export const QUICK_PLAY_DRAFT_PICKS = 3;
 const QUICK_PLAY_OPTIONS_PER_PICK = 4;
 
 /**
- * A draft card that also shows the Pokemon's base stat total, on the card and in its details. (Overridden per instance
- * rather than subclassed: subclassing at module load hits an import cycle.)
+ * A draft card that also shows the Pokemon's base stat total and what it can become (final evolution, best form), on
+ * the card and in its details. (Overridden per instance rather than subclassed: subclassing at module load hits an
+ * import cycle.)
  */
 function makeDraftCard(pokemon: PlayerPokemon): AddPokemonModifierType {
   const card = new AddPokemonModifierType(pokemon, true);
   const baseDescription = card.getDescription.bind(card);
   card.getDescription = (scene: BattleScene) => `BST ${pokemon.species.baseTotal} - ${baseDescription(scene)}`;
-  (card as any).showBaseStatTotal = true; // read by the draft card renderer (loot-reward-select-ui-handler)
+  // Both read by the draft card renderer (loot-reward-select-ui-handler) and the details (modifier-select-ui-handler)
+  (card as any).showBaseStatTotal = true;
+  (card as any).evolutionPotential = getEvolutionPotential(pokemon);
   return card;
 }
 

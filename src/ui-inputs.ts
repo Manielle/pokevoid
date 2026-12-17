@@ -126,6 +126,9 @@ export class UiInputs {
           if (currentMode === Mode.TITLE) {
             return;
           }
+          if (currentMode === Mode.LOOT_REWARD_SELECT && pointer.wasTouch) {
+            return; // my-version: a tap beside the cards must not pick the selected one
+          }
           _lastClickProcessedAt = now;
           this.scene.ui.processInput(Button.ACTION);
         }
@@ -530,7 +533,21 @@ export class UiInputs {
   buttonTouch(): void {
     this.scene.ui.processInput(Button.SUBMIT) || this.scene.ui.processInput(Button.ACTION);
   }
+  /** my-version: a held on-screen button keeps firing, which would open and close the details repeatedly. */
+  private statsHeld: boolean = false;
+
   buttonStats(pressed: boolean = true): void {
+    // my-version: on reward screens C does the same as E (open / close the details). The Voidex stays on its own key.
+    const isRepeat = pressed && this.statsHeld;
+    this.statsHeld = pressed;
+    const handler = this.scene.ui?.getHandler() as any;
+    if (pressed && this.scene.ui?.getMode() === Mode.LOOT_REWARD_SELECT
+      && (isRepeat || handler?.wantsDetailsToggleOnStats?.())) {
+      if (!isRepeat) {
+        this.scene.ui.processInput(Button.CYCLE_ABILITY);
+      }
+      return;
+    }
     if (pressed && ModifierTooltipUtils.handleStatsPressed(this.scene)) {
       return;
     }
