@@ -16,14 +16,12 @@ import BattleScene from "#app/battle-scene";
 import { BattleType, resetBattlePathGlobalState } from "#app/battle";
 import { GameModes, getGameMode } from "#app/game-mode";
 import { allSpecies, getPokemonSpecies } from "#app/data/pokemon-species";
-import { allMoves, MoveCategory } from "#app/data/move";
-import { PlayerPokemon, PokemonMove } from "#app/field/pokemon";
+import { PlayerPokemon } from "#app/field/pokemon";
 import { AddPokemonModifierType, ModifierTypeOption, PathNodeTypeFilter } from "#app/modifier/modifier-type";
 import { SelectModifierPhase } from "#app/phases/select-modifier-phase";
-import { getEvolutionPotential } from "#app/system/evolution-potential";
+import { ensureStabMove, getQuickPlayPotential } from "#app/system/quick-play-cards";
 import { handleSaveSlotSelection, setupBattleFlow } from "#app/system/champion-mode-integration";
 import { Species } from "#enums/species";
-import { Moves } from "#enums/moves";
 import { PlayerGender } from "#enums/player-gender";
 import * as Utils from "#app/utils";
 
@@ -41,7 +39,7 @@ function makeDraftCard(pokemon: PlayerPokemon): AddPokemonModifierType {
   card.getDescription = (scene: BattleScene) => `BST ${pokemon.species.baseTotal} - ${baseDescription(scene)}`;
   // Both read by the draft card renderer (loot-reward-select-ui-handler) and the details (modifier-select-ui-handler)
   (card as any).showBaseStatTotal = true;
-  (card as any).evolutionPotential = getEvolutionPotential(pokemon);
+  (card as any).evolutionPotential = getQuickPlayPotential(pokemon);
   return card;
 }
 
@@ -52,52 +50,7 @@ function getQuickPlaySpeciesPool() {
   );
 }
 
-const isUsableMove = (moveId: Moves): boolean => {
-  const move = allMoves[moveId];
-  return !!move && !move.name.endsWith(" (N)");
-};
-
-/** Gives the Pokemon a damaging same-type (STAB) move if its moveset has none. */
-export function ensureStabMove(pokemon: PlayerPokemon): void {
-  const isStab = (moveId: Moves): boolean => {
-    const move = allMoves[moveId];
-    return !!move && move.category !== MoveCategory.STATUS && move.power > 0 && pokemon.isOfType(move.type);
-  };
-  if (pokemon.moveset.some(m => m && isStab(m.moveId))) {
-    return;
-  }
-
-  const learnset = pokemon.getSpeciesForm(true).getLevelMoves()
-    .filter(([ , moveId ]) => isUsableMove(moveId) && isStab(moveId));
-  if (!learnset.length) {
-    return; // nothing learnable of its own type; keep the generated moveset
-  }
-  // Prefer the strongest STAB move it could know at its level (0 = evolution move,
-  // -1 = relearner move); otherwise the earliest one it would learn, to stay fair.
-  const known = learnset.filter(([ level ]) => level <= pokemon.level);
-  const moveId = known.length
-    ? known.reduce((best, cur) => allMoves[cur[1]].power > allMoves[best[1]].power ? cur : best)[1]
-    : learnset.reduce((best, cur) => cur[0] < best[0] ? cur : best)[1];
-
-  if (pokemon.moveset.some(m => m?.moveId === moveId)) {
-    return;
-  }
-  if (pokemon.moveset.length < 4) {
-    pokemon.moveset.push(new PokemonMove(moveId));
-    return;
-  }
-  // Replace the weakest damaging non-STAB move, or else the last move.
-  let replaceIndex = pokemon.moveset.length - 1;
-  let weakest = Number.MAX_SAFE_INTEGER;
-  pokemon.moveset.forEach((m, i) => {
-    const move = m ? allMoves[m.moveId] : null;
-    if (move && move.category !== MoveCategory.STATUS && move.power < weakest) {
-      weakest = move.power;
-      replaceIndex = i;
-    }
-  });
-  pokemon.moveset[replaceIndex] = new PokemonMove(moveId);
-}
+export { ensureStabMove } from "#app/system/quick-play-cards";
 
 let draftRollCount = 0;
 
